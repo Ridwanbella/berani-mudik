@@ -31,6 +31,24 @@ export async function getDashboardStats() {
             },
         });
 
+        // Calculate Monthly Trends (Client-side aggregation for simplicity/compatibility)
+        // In a very large app, use raw SQL: SELECT DATE_TRUNC('month', "createdAt") ...
+        const allRegistrants = await prisma.registrant.findMany({
+            select: { createdAt: true }
+        });
+
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        const monthlyData = months.map(month => ({ name: month, value: 0 }));
+
+        allRegistrants.forEach((reg: { createdAt: Date }) => {
+            const monthIndex = new Date(reg.createdAt).getMonth();
+            monthlyData[monthIndex].value += 1;
+        });
+
+        console.log('[Dashboard Stats] Total:', total);
+        console.log('[Dashboard Stats] Verified:', verified);
+        // console.log('[Dashboard Stats] Monthly:', monthlyData);
+
         return {
             stats: {
                 total,
@@ -38,15 +56,167 @@ export async function getDashboardStats() {
                 pending,
                 rejected,
             },
-            chartData: destinationStats.map((item: { tujuan: string; _count: { tujuan: number } }) => ({
-                name: item.tujuan,
-                value: item._count.tujuan,
-            })),
+            // Existing Pie/Bar Data (Destination)
+            // Existing Pie/Bar Data (Destination)
+            chartData: destinationStats.map((item: { tujuan: string; _count: { tujuan: number } }) => {
+                const totalQuota = 150; // Mock quota per destination (adjusted for demo)
+                const used = item._count.tujuan;
+                return {
+                    name: item.tujuan,
+                    value: used, // For Pie Chart compatibility
+                    used: used,
+                    available: Math.max(0, totalQuota - used)
+                };
+            }),
+            // New Monthly Trend Data
+            monthlyData,
             recentRegistrants,
         };
 
     } catch (error) {
         console.error("Dashboard Stats Error:", error);
         return null;
+    }
+}
+
+export async function getTrafficStats(params: { type: 'yearly' | 'monthly' | 'daily'; year?: number; month?: number }) {
+    try {
+        const { type, year, month } = params;
+
+        // Fetch needed data (optimizable with raw queries for large datasets)
+        if (type === 'yearly') {
+            const registrants = await prisma.registrant.findMany({
+                select: { createdAt: true }
+            });
+
+            // Group by Year
+            const yearlyMap = new Map<string, number>();
+            registrants.forEach((reg: { createdAt: Date }) => {
+                const y = new Date(reg.createdAt).getFullYear().toString();
+                yearlyMap.set(y, (yearlyMap.get(y) || 0) + 1);
+            });
+
+            // Convert to array and sort
+            return Array.from(yearlyMap.entries())
+                .map(([name, value]) => ({ name, value }))
+                .sort((a, b) => a.name.localeCompare(b.name));
+        }
+
+        if (type === 'monthly') {
+            const targetYear = year || new Date().getFullYear();
+            // Fetch for specific year
+            const startOfYear = new Date(targetYear, 0, 1);
+            const endOfYear = new Date(targetYear + 1, 0, 0);
+
+            const registrants = await prisma.registrant.findMany({
+                where: {
+                    createdAt: {
+                        gte: startOfYear,
+                        lte: endOfYear
+                    }
+                },
+                select: { createdAt: true }
+            });
+
+            const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+            const monthlyData = months.map(month => ({ name: month, value: 0 }));
+
+            registrants.forEach((reg: { createdAt: Date }) => {
+                const mIndex = new Date(reg.createdAt).getMonth();
+                monthlyData[mIndex].value += 1;
+            });
+
+            return monthlyData;
+        }
+
+        if (type === 'daily') {
+            const targetYear = year || new Date().getFullYear();
+            const targetMonth = month !== undefined ? month : new Date().getMonth();
+
+            const startOfMonth = new Date(targetYear, targetMonth, 1);
+            const endOfMonth = new Date(targetYear, targetMonth + 1, 0);
+
+            const registrants = await prisma.registrant.findMany({
+                where: {
+                    createdAt: {
+                        gte: startOfMonth,
+                        lte: endOfMonth
+                    }
+                },
+                select: { createdAt: true }
+            });
+
+            const daysInMonth = endOfMonth.getDate();
+            const dailyData = Array.from({ length: daysInMonth }, (_, i) => ({
+                name: (i + 1).toString(),
+                value: 0
+            }));
+
+            registrants.forEach((reg: { createdAt: Date }) => {
+                const dIndex = new Date(reg.createdAt).getDate() - 1; // 1-based to 0-based
+                if (dailyData[dIndex]) {
+                    dailyData[dIndex].value += 1;
+                }
+            });
+
+            return dailyData;
+        }
+
+        return [];
+
+    } catch (error) {
+        console.error("Traffic Stats Error:", error);
+        return [];
+    }
+}
+
+export async function getRegistrants(page: number = 1, limit: number = 10, query: string = '', status: string = '', tujuan: string = '') {
+    try {
+        const skip = (page - 1) * limit;
+
+        const whereCondition: any = {};
+
+        if (query) {
+            whereCondition.OR = [
+                { nama: { contains: query, mode: 'insensitive' } },
+                { nik: { contains: query, mode: 'insensitive' } },
+                { phone: { contains: query, mode: 'insensitive' } },
+                { tujuan: { contains: query, mode: 'insensitive' } }
+            ];
+        }
+
+        if (status && status !== 'All') {
+            whereCondition.status = status;
+        }
+
+        if (tujuan && tujuan !== 'All') {
+            whereCondition.tujuan = tujuan;
+        }
+
+        // If limit is -1, fetch all matching records (for export)
+        const fetchArgs: any = {
+            where: whereCondition,
+            orderBy: { createdAt: 'desc' },
+        };
+
+        if (limit !== -1) {
+            fetchArgs.skip = skip;
+            fetchArgs.take = limit;
+        }
+
+        const [registrants, total] = await Promise.all([
+            prisma.registrant.findMany(fetchArgs),
+            prisma.registrant.count({ where: whereCondition })
+        ]);
+
+        return {
+            registrants,
+            total,
+            totalPages: Math.ceil(total / limit),
+            currentPage: page
+        };
+    } catch (error) {
+        console.error("Get Registrants Error:", error);
+        return { registrants: [], total: 0, totalPages: 0, currentPage: 1 };
     }
 }

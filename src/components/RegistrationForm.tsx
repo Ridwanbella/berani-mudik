@@ -27,14 +27,47 @@ export default function RegistrationForm() {
         tujuan: '',
         jumlahPeserta: '1',
         kategori: 'Umum',
+
         syaratOk: false
     });
+    const [errors, setErrors] = useState<Record<string, string>>({});
+    const [ktpFile, setKtpFile] = useState<File | null>(null);
 
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [isSuccess, setIsSuccess] = useState(false);
 
-    const nextStep = () => setStep(s => s + 1);
+    const nextStep = () => {
+        if (!validateStep()) return;
+        setStep(s => s + 1);
+    }
     const prevStep = () => setStep(s => s - 1);
+
+    const validateStep = () => {
+        const newErrors: Record<string, string> = {};
+
+        if (step === 1) {
+            if (!formData.nik || formData.nik.length !== 16) {
+                newErrors.nik = "NIK harus 16 digit";
+            }
+            if (!formData.nama || formData.nama.length < 3) {
+                newErrors.nama = "Nama terlalu pendek (min. 3 karakter)";
+            }
+            if (!ktpFile) {
+                newErrors.ktpFile = "Wajib upload foto KTP";
+            }
+            if (!formData.phone) {
+                newErrors.phone = "Nomor WhatsApp wajib diisi";
+            }
+        }
+        if (step === 2) {
+            if (!formData.tujuan) {
+                newErrors.tujuan = "Mohon pilih salah satu tujuan";
+            }
+        }
+
+        setErrors(newErrors);
+        return Object.keys(newErrors).length === 0;
+    };
 
     // moved import to top
 
@@ -52,6 +85,10 @@ export default function RegistrationForm() {
             }
         });
 
+        if (ktpFile) {
+            formPayload.append('ktpFile', ktpFile);
+        }
+
         const result = await submitRegistration(null, formPayload);
 
         if (result.success) {
@@ -66,6 +103,24 @@ export default function RegistrationForm() {
         const { name, value, type } = e.target as HTMLInputElement;
         const val = type === 'checkbox' ? (e.target as HTMLInputElement).checked : value;
         setFormData(prev => ({ ...prev, [name]: val }));
+        if (errors[name]) {
+            setErrors(prev => ({ ...prev, [name]: '' }));
+        }
+    };
+
+    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        if (errors.ktpFile) {
+            setErrors(prev => ({ ...prev, ktpFile: '' }));
+        }
+        if (e.target.files && e.target.files[0]) {
+            const file = e.target.files[0];
+            if (file.size > 2 * 1024 * 1024) {
+                setErrors(prev => ({ ...prev, ktpFile: "Ukuran file maksimal 2MB!" }));
+                e.target.value = '';
+                return;
+            }
+            setKtpFile(file);
+        }
     };
 
     if (isSuccess) {
@@ -133,12 +188,27 @@ export default function RegistrationForm() {
                                         type="text"
                                         name="nik"
                                         placeholder="16 digit angka NIK"
-                                        className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                                        className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all text-slate-900 bg-white"
                                         required
                                         maxLength={16}
                                         value={formData.nik}
                                         onChange={handleInputChange}
                                     />
+                                    {errors.nik && <p className="text-red-500 text-xs mt-1 font-medium flex items-center gap-1"><AlertCircle size={12} /> {errors.nik}</p>}
+                                </div>
+                                <div className="space-y-2">
+                                    <label className="text-sm font-bold text-slate-700 flex items-center gap-2">
+                                        <Upload size={16} className="text-blue-500" /> Upload KTP (Maks. 2MB)
+                                    </label>
+                                    <input
+                                        type="file"
+                                        name="ktpFile"
+                                        accept="image/*,.pdf"
+                                        className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all bg-white text-slate-900 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-bold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+                                        required
+                                        onChange={handleFileChange}
+                                    />
+                                    {errors.ktpFile && <p className="text-red-500 text-xs mt-1 font-medium flex items-center gap-1"><AlertCircle size={12} /> {errors.ktpFile}</p>}
                                 </div>
                                 <div className="space-y-2">
                                     <label className="text-sm font-bold text-slate-700 flex items-center gap-2">
@@ -148,11 +218,12 @@ export default function RegistrationForm() {
                                         type="text"
                                         name="nama"
                                         placeholder="Masukkan nama lengkap"
-                                        className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                                        className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all text-slate-900 bg-white"
                                         required
                                         value={formData.nama}
                                         onChange={handleInputChange}
                                     />
+                                    {errors.nama && <p className="text-red-500 text-xs mt-1 font-medium flex items-center gap-1"><AlertCircle size={12} /> {errors.nama}</p>}
                                 </div>
                                 <div className="space-y-2">
                                     <label className="text-sm font-bold text-slate-700 flex items-center gap-2">
@@ -162,11 +233,12 @@ export default function RegistrationForm() {
                                         type="tel"
                                         name="phone"
                                         placeholder="Contoh: 081234567890"
-                                        className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                                        className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all text-slate-900 bg-white"
                                         required
                                         value={formData.phone}
                                         onChange={handleInputChange}
                                     />
+                                    {errors.phone && <p className="text-red-500 text-xs mt-1 font-medium flex items-center gap-1"><AlertCircle size={12} /> {errors.phone}</p>}
                                 </div>
                                 <div className="space-y-2">
                                     <label className="text-sm font-bold text-slate-700 flex items-center gap-2">
@@ -174,7 +246,7 @@ export default function RegistrationForm() {
                                     </label>
                                     <select
                                         name="kategori"
-                                        className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all bg-white"
+                                        className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all bg-white text-slate-900"
                                         value={formData.kategori}
                                         onChange={handleInputChange}
                                     >
@@ -219,7 +291,7 @@ export default function RegistrationForm() {
                                     </label>
                                     <select
                                         name="tujuan"
-                                        className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all bg-white"
+                                        className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all bg-white text-slate-900"
                                         required
                                         value={formData.tujuan}
                                         onChange={handleInputChange}
@@ -229,6 +301,7 @@ export default function RegistrationForm() {
                                             <option key={kab} value={kab}>{kab}</option>
                                         ))}
                                     </select>
+                                    {errors.tujuan && <p className="text-red-500 text-xs mt-1 font-medium flex items-center gap-1"><AlertCircle size={12} /> {errors.tujuan}</p>}
                                 </div>
 
                                 <div className="bg-amber-50 p-4 rounded-2xl border border-amber-100 flex gap-4">
