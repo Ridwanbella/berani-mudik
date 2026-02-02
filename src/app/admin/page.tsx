@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { getDashboardStats } from '@/actions/dashboard';
+import { useRouter } from 'next/navigation';
+import { getDashboardStats, getTrafficStats, getRegistrants } from '@/actions/dashboard';
 import {
     Bus,
     Users,
@@ -19,31 +20,158 @@ import {
     MoreVertical,
     ExternalLink,
     PieChart as PieChartIcon,
-    LayoutDashboard
+    LayoutDashboard,
+    Check
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { MOCK_REGISTRANTS, CHART_DATA } from '@/lib/mockData';
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar, LineChart, Line, Legend } from 'recharts';
 
 export default function AdminDashboard() {
     const [activeTab, setActiveTab] = useState('Overview');
     const [searchTerm, setSearchTerm] = useState('');
+    const [debouncedSearch, setDebouncedSearch] = useState('');
+    const [filterStatus, setFilterStatus] = useState('All');
+    const [filterTujuan, setFilterTujuan] = useState('All');
+    const [showFilterDropdown, setShowFilterDropdown] = useState(false);
+    const [showTujuanDropdown, setShowTujuanDropdown] = useState(false);
+    const [isExporting, setIsExporting] = useState(false);
+
+    const router = useRouter();
+
+    const handleLogout = () => {
+        // In a real app, clear cookies/tokens here
+        router.push('/');
+    };
 
     const COLORS = ['#1e3a8a', '#3b82f6', '#60a5fa', '#93c5fd', '#bfdbfe', '#dbeafe'];
 
-    // ... imports 
-    // imports moved to top
-
-    // ... inside AdminDashboard component
     const [realStats, setRealStats] = useState<any>(null);
 
+    // Traffic Chart State
+    const [trafficData, setTrafficData] = useState<any[]>([]);
+    const [trafficFilter, setTrafficFilter] = useState({
+        type: 'monthly' as 'yearly' | 'monthly' | 'daily',
+        year: new Date().getFullYear(),
+        month: new Date().getMonth()
+    });
+
+    // Registrants Tab State
+    const [registrantsData, setRegistrantsData] = useState<any[]>([]);
+    const [currentPage, setCurrentPage] = useState(1);
+    const [totalPages, setTotalPages] = useState(1);
+    const [totalRegistrants, setTotalRegistrants] = useState(0);
+    const [isLoadingRegistrants, setIsLoadingRegistrants] = useState(false);
+
+    const destinations = [
+        'All',
+        'Kabupaten Donggala',
+        'Kabupaten Sigi',
+        'Kabupaten Parigi Moutong',
+        'Kabupaten Poso',
+        'Kabupaten Tojo Una-Una',
+        'Kabupaten Toli-Toli',
+        'Kabupaten Buol',
+        'Kabupaten Banggai',
+        'Kabupaten Banggai Laut',
+        'Kabupaten Banggai Kepulauan',
+        'Kabupaten Morowali',
+        'Kabupaten Morowali Utara'
+    ];
+
+    // Debounce Search
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            setDebouncedSearch(searchTerm);
+        }, 500);
+        return () => clearTimeout(timer);
+    }, [searchTerm]);
+
+    // Load Overview Stats
     useEffect(() => {
         const loadStats = async () => {
             const data = await getDashboardStats();
-            if (data) setRealStats(data);
+            if (data) {
+                setRealStats(data);
+            }
         };
         loadStats();
     }, []);
+
+    // Fetch Registrants when tab is active, page changes, or filters change
+    useEffect(() => {
+        if (activeTab === 'Registrants') {
+            const fetchRegistrants = async () => {
+                setIsLoadingRegistrants(true);
+                // Call server action with pagination, search, status, and tujuan filter
+                const res = await getRegistrants(currentPage, 10, debouncedSearch, filterStatus, filterTujuan);
+                setRegistrantsData(res.registrants);
+                setTotalPages(res.totalPages);
+                setTotalRegistrants(res.total);
+                setIsLoadingRegistrants(false);
+            };
+            fetchRegistrants();
+        }
+    }, [activeTab, currentPage, debouncedSearch, filterStatus, filterTujuan]);
+
+    // Reset page when filters change
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [debouncedSearch, filterStatus, filterTujuan]);
+
+    // Fetch traffic data when filter changes
+    useEffect(() => {
+        const fetchTraffic = async () => {
+            const data = await getTrafficStats({
+                type: trafficFilter.type,
+                year: trafficFilter.year,
+                month: trafficFilter.month
+            });
+            setTrafficData(data);
+        };
+        fetchTraffic();
+    }, [trafficFilter]);
+
+    const handleExport = async () => {
+        try {
+            setIsExporting(true);
+            // Fetch ALL matching records (limit: -1)
+            const { registrants } = await getRegistrants(1, -1, debouncedSearch, filterStatus, filterTujuan);
+
+            // Define CSV Headers
+            const headers = ['Nama', 'NIK', 'No HP', 'Tujuan', 'Status', 'Tanggal Daftar'];
+
+            // Format Data Rows
+            const rows = registrants.map((r: any) => [
+                `"${r.nama || ''}"`,
+                `'${r.nik || ''}'`, // Add quote to force string in Excel (avoid scientific notation)
+                `"${r.phone || ''}"`,
+                `"${r.tujuan || ''}"`,
+                `"${r.status || ''}"`,
+                `"${r.createdAt ? new Date(r.createdAt).toLocaleString('id-ID') : ''}"`
+            ]);
+
+            // Combine into CSV String
+            const csvContent = "data:text/csv;charset=utf-8,"
+                + headers.join(",") + "\n"
+                + rows.map(e => e.join(",")).join("\n");
+
+            // Create Download Link
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", `Data_Pendaftar_BeraniMudik_${new Date().toISOString().slice(0, 10)}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+
+        } catch (error) {
+            console.error("Export failed:", error);
+            alert("Gagal mengunduh data. Silakan coba lagi.");
+        } finally {
+            setIsExporting(false);
+        }
+    };
 
     const stats = [
         { label: 'Total Pendaftar', value: realStats?.stats.total.toString() || '...', icon: Users, color: 'text-blue-600', bg: 'bg-blue-50' },
@@ -52,10 +180,7 @@ export default function AdminDashboard() {
         { label: 'Ditolak', value: realStats?.stats.rejected.toString() || '...', icon: AlertCircle, color: 'text-red-600', bg: 'bg-red-50' },
     ];
 
-    // Use realStats.chartData for PieChart if available
     const pieData = realStats?.chartData || CHART_DATA;
-    // Use realStats.recentRegistrants for Table if available
-    const tableData = realStats?.recentRegistrants || MOCK_REGISTRANTS;
 
     return (
         <div className="min-h-screen bg-[#fcfcfd] flex">
@@ -96,7 +221,10 @@ export default function AdminDashboard() {
                 </nav>
 
                 <div className="p-6 border-t border-slate-100">
-                    <button className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-red-500 hover:bg-red-50 transition-all">
+                    <button
+                        onClick={handleLogout}
+                        className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-red-500 hover:bg-red-50 transition-all"
+                    >
                         <LogOut size={20} />
                         Keluar Sistem
                     </button>
@@ -110,18 +238,13 @@ export default function AdminDashboard() {
                     <div className="flex items-center gap-4">
                         <h2 className="text-xl font-bold text-slate-900">{activeTab}</h2>
                         <div className="h-6 w-[1px] bg-slate-200 mx-2"></div>
-                        <p className="text-sm text-slate-400 font-medium italic">Senin, 1 Maret 2026</p>
+                        <p className="text-sm text-slate-400 font-medium italic" suppressHydrationWarning>
+                            {new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+                        </p>
                     </div>
 
                     <div className="flex items-center gap-6">
-                        <div className="relative hidden md:block">
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4" />
-                            <input
-                                type="text"
-                                placeholder="Cari pendaftar..."
-                                className="pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-full text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white w-64 transition-all"
-                            />
-                        </div>
+
                         <div className="flex items-center gap-3">
                             <div className="text-right">
                                 <p className="text-sm font-bold text-slate-900 leading-none">Admin Dishub</p>
@@ -130,189 +253,383 @@ export default function AdminDashboard() {
                             <div className="w-10 h-10 bg-blue-100 border border-blue-200 rounded-xl flex items-center justify-center text-blue-700 font-bold">
                                 AD
                             </div>
+                            <button
+                                onClick={handleLogout}
+                                className="p-2 text-slate-400 hover:text-red-500 transition-colors"
+                                title="Keluar"
+                            >
+                                <LogOut size={20} />
+                            </button>
                         </div>
                     </div>
                 </header>
 
                 {/* Dashboard Body */}
                 <div className="p-8 space-y-8 overflow-y-auto">
-                    {/* Stats Grid */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                        {stats.map((stat, i) => (
-                            <motion.div
-                                key={i}
-                                initial={{ opacity: 0, y: 20 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                transition={{ delay: i * 0.1 }}
-                                className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm hover:shadow-md transition-all flex items-center gap-5"
-                            >
-                                <div className={`p-4 rounded-2xl ${stat.bg}`}>
-                                    <stat.icon className={`${stat.color} w-7 h-7`} />
-                                </div>
-                                <div>
-                                    <p className="text-slate-500 text-xs font-bold uppercase tracking-wider mb-1">{stat.label}</p>
-                                    <p className="text-2xl font-black text-slate-900">{stat.value}</p>
-                                </div>
-                            </motion.div>
-                        ))}
-                    </div>
-
-                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                        {/* Main Chart */}
-                        <div className="lg:col-span-2 bg-white p-8 rounded-[32px] border border-slate-200 shadow-sm">
-                            <div className="flex justify-between items-center mb-8">
-                                <div>
-                                    <h3 className="text-lg font-bold text-slate-900">Traffic Pendaftaran</h3>
-                                    <p className="text-xs text-slate-400 font-medium">Real-time pendaftaran masuk 24 jam terakhir</p>
-                                </div>
-                                <select className="text-xs font-bold border-slate-100 bg-slate-50 rounded-lg px-3 py-2 outline-none">
-                                    <option>Hari Ini</option>
-                                    <option>7 Hari Terakhir</option>
-                                </select>
-                            </div>
-                            <div className="h-[300px] w-full">
-                                <ResponsiveContainer width="100%" height="100%">
-                                    <AreaChart data={[
-                                        { time: '00:00', val: 10 }, { time: '04:00', val: 5 }, { time: '08:00', val: 45 },
-                                        { time: '12:00', val: 120 }, { time: '16:00', val: 80 }, { time: '20:00', val: 40 },
-                                        { time: '23:59', val: 15 }
-                                    ]}>
-                                        <defs>
-                                            <linearGradient id="colorVal" x1="0" y1="0" x2="0" y2="1">
-                                                <stop offset="5%" stopColor="#1e3a8a" stopOpacity={0.3} />
-                                                <stop offset="95%" stopColor="#1e3a8a" stopOpacity={0} />
-                                            </linearGradient>
-                                        </defs>
-                                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                                        <XAxis dataKey="time" axisLine={false} tickLine={false} tick={{ fill: '#94a3b8', fontSize: 12 }} />
-                                        <YAxis axisLine={false} tickLine={false} tick={{ fill: '#94a3b8', fontSize: 12 }} />
-                                        <Tooltip
-                                            contentStyle={{ borderRadius: '16px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }}
-                                        />
-                                        <Area type="monotone" dataKey="val" stroke="#1e3a8a" strokeWidth={3} fillOpacity={1} fill="url(#colorVal)" />
-                                    </AreaChart>
-                                </ResponsiveContainer>
-                            </div>
-                        </div>
-
-                        {/* Distribution Chart */}
-                        <div className="bg-white p-8 rounded-[32px] border border-slate-200 shadow-sm flex flex-col">
-                            <h3 className="text-lg font-bold text-slate-900 mb-2">Sebaran Wilayah</h3>
-                            <p className="text-xs text-slate-400 font-medium mb-8">Pendaftar terbanyak berdasarkan tujuan</p>
-                            <div className="flex-1 flex flex-col justify-center items-center">
-                                <div className="h-[200px] w-full">
-                                    <ResponsiveContainer width="100%" height="100%">
-                                        <PieChart>
-                                            <Pie
-                                                data={CHART_DATA}
-                                                innerRadius={60}
-                                                outerRadius={80}
-                                                paddingAngle={5}
-                                                dataKey="value"
-                                            >
-                                                {CHART_DATA.map((entry, index) => (
-                                                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                                                ))}
-                                            </Pie>
-                                            <Tooltip />
-                                        </PieChart>
-                                    </ResponsiveContainer>
-                                </div>
-                                <div className="grid grid-cols-2 gap-x-8 gap-y-2 mt-6">
-                                    {CHART_DATA.slice(0, 4).map((item, i) => (
-                                        <div key={i} className="flex items-center gap-2">
-                                            <div className="w-2 h-2 rounded-full" style={{ backgroundColor: COLORS[i] }}></div>
-                                            <span className="text-[10px] font-bold text-slate-600 truncate uppercase">{item.name}</span>
+                    {activeTab === 'Overview' && (
+                        <>
+                            {/* Stats Grid */}
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                                {stats.map((stat, i) => (
+                                    <motion.div
+                                        key={i}
+                                        initial={{ opacity: 0, y: 20 }}
+                                        animate={{ opacity: 1, y: 0 }}
+                                        transition={{ delay: i * 0.1 }}
+                                        className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm hover:shadow-md transition-all flex items-center gap-5"
+                                    >
+                                        <div className={`p-4 rounded-2xl ${stat.bg}`}>
+                                            <stat.icon className={`${stat.color} w-7 h-7`} />
                                         </div>
-                                    ))}
+                                        <div>
+                                            <p className="text-slate-500 text-xs font-bold uppercase tracking-wider mb-1">{stat.label}</p>
+                                            <p className="text-2xl font-black text-slate-900">{stat.value}</p>
+                                        </div>
+                                    </motion.div>
+                                ))}
+                            </div>
+
+                            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                                {/* CHART 1: Traffic Pendaftaran (24 Jam) */}
+                                <div className="bg-white p-8 rounded-[32px] border border-slate-200 shadow-sm">
+                                    <div className="flex justify-between items-center mb-8">
+                                        <div>
+                                            <h3 className="text-lg font-bold text-slate-900">Traffic 24 Jam</h3>
+                                            <p className="text-xs text-slate-400 font-medium">Real-time pendaftaran hari ini</p>
+                                        </div>
+                                    </div>
+                                    <div className="h-[250px] w-full">
+                                        <ResponsiveContainer width="100%" height="100%">
+                                            <AreaChart data={[
+                                                { time: '00:00', val: 10 }, { time: '04:00', val: 5 }, { time: '08:00', val: 45 },
+                                                { time: '12:00', val: 120 }, { time: '16:00', val: 80 }, { time: '20:00', val: 40 },
+                                                { time: '23:59', val: 15 }
+                                            ]}>
+                                                <defs>
+                                                    <linearGradient id="colorVal" x1="0" y1="0" x2="0" y2="1">
+                                                        <stop offset="5%" stopColor="#1e3a8a" stopOpacity={0.3} />
+                                                        <stop offset="95%" stopColor="#1e3a8a" stopOpacity={0} />
+                                                    </linearGradient>
+                                                </defs>
+                                                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                                                <XAxis dataKey="time" axisLine={false} tickLine={false} tick={{ fill: '#94a3b8', fontSize: 10 }} />
+                                                <YAxis axisLine={false} tickLine={false} tick={{ fill: '#94a3b8', fontSize: 10 }} />
+                                                <Tooltip contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }} />
+                                                <Area type="monotone" dataKey="val" stroke="#1e3a8a" strokeWidth={3} fillOpacity={1} fill="url(#colorVal)" />
+                                            </AreaChart>
+                                        </ResponsiveContainer>
+                                    </div>
+                                </div>
+
+                                {/* CHART 2: Traffic Dynamic */}
+                                <div className="bg-white p-8 rounded-[32px] border border-slate-200 shadow-sm">
+                                    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8 gap-4">
+                                        <div>
+                                            <h3 className="text-lg font-bold text-slate-900">
+                                                {trafficFilter.type === 'yearly' ? 'Traffic Tahunan' :
+                                                    trafficFilter.type === 'monthly' ? `Traffic Bulanan (${trafficFilter.year})` :
+                                                        `Traffic Harian (${new Date(0, trafficFilter.month).toLocaleString('id-ID', { month: 'long' })} ${trafficFilter.year})`}
+                                            </h3>
+                                            <p className="text-xs text-slate-400 font-medium">Tren pendaftaran berdasarkan waktu</p>
+                                        </div>
+                                        <div className="flex gap-2">
+                                            {trafficFilter.type !== 'yearly' && (
+                                                <select
+                                                    value={trafficFilter.year}
+                                                    onChange={(e) => setTrafficFilter({ ...trafficFilter, year: parseInt(e.target.value) })}
+                                                    className="text-xs font-bold border border-slate-200 bg-white text-slate-700 rounded-lg px-3 py-2 outline-none focus:border-blue-500 cursor-pointer"
+                                                >
+                                                    {[2025, 2026, 2027].map(y => (
+                                                        <option key={y} value={y}>{y}</option>
+                                                    ))}
+                                                </select>
+                                            )}
+                                            {trafficFilter.type === 'daily' && (
+                                                <select
+                                                    value={trafficFilter.month}
+                                                    onChange={(e) => setTrafficFilter({ ...trafficFilter, month: parseInt(e.target.value) })}
+                                                    className="text-xs font-bold border border-slate-200 bg-white text-slate-700 rounded-lg px-3 py-2 outline-none focus:border-blue-500 cursor-pointer"
+                                                >
+                                                    {Array.from({ length: 12 }, (_, i) => (
+                                                        <option key={i} value={i}>{new Date(0, i).toLocaleString('id-ID', { month: 'short' })}</option>
+                                                    ))}
+                                                </select>
+                                            )}
+                                            <select
+                                                value={trafficFilter.type}
+                                                onChange={(e) => setTrafficFilter({ ...trafficFilter, type: e.target.value as any })}
+                                                className="text-xs font-bold border border-slate-200 bg-white text-slate-700 rounded-lg px-3 py-2 outline-none focus:border-blue-500 cursor-pointer"
+                                            >
+                                                <option value="yearly">Semua</option>
+                                                <option value="monthly">Per Tahun</option>
+                                                <option value="daily">Per Bulan</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div className="h-[250px] w-full">
+                                        <ResponsiveContainer width="100%" height="100%">
+                                            <LineChart data={trafficData}>
+                                                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                                                <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#94a3b8', fontSize: 10 }} />
+                                                <YAxis axisLine={false} tickLine={false} tick={{ fill: '#94a3b8', fontSize: 10 }} />
+                                                <Tooltip contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }} />
+                                                <Line type="monotone" dataKey="value" stroke="#3b82f6" strokeWidth={3} dot={{ r: 4, fill: '#3b82f6', strokeWidth: 2, stroke: '#fff' }} activeDot={{ r: 6 }} />
+                                            </LineChart>
+                                        </ResponsiveContainer>
+                                    </div>
+                                </div>
+
+                                {/* CHART 3: Jumlah Kuota (Bar Chart) - REAL */}
+                                <div className="bg-white p-8 rounded-[32px] border border-slate-200 shadow-sm">
+                                    <div className="flex justify-between items-center mb-8">
+                                        <div>
+                                            <h3 className="text-lg font-bold text-slate-900">Penggunaan Kuota</h3>
+                                            <p className="text-xs text-slate-400 font-medium">Jumlah pendaftar per tujuan</p>
+                                        </div>
+                                    </div>
+                                    <div className="h-[250px] w-full">
+                                        <ResponsiveContainer width="100%" height="100%">
+                                            <BarChart data={realStats?.chartData || []}>
+                                                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                                                <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#94a3b8', fontSize: 10 }} />
+                                                <YAxis axisLine={false} tickLine={false} tick={{ fill: '#94a3b8', fontSize: 10 }} />
+                                                <Tooltip cursor={{ fill: '#f8fafc' }} contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }} />
+                                                <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '10px' }} />
+                                                <Bar dataKey="used" name="Terpakai" stackId="a" fill="#3b82f6" barSize={30} />
+                                                <Bar dataKey="available" name="Sisa Kuota" stackId="a" fill="#e2e8f0" radius={[4, 4, 0, 0]} barSize={30} />
+                                            </BarChart>
+                                        </ResponsiveContainer>
+                                    </div>
+                                </div>
+
+                                {/* CHART 4: Sebaran Wilayah (Pie Chart) - REAL */}
+                                <div className="bg-white p-8 rounded-[32px] border border-slate-200 shadow-sm flex flex-col">
+                                    <h3 className="text-lg font-bold text-slate-900 mb-2">Sebaran Wilayah</h3>
+                                    <p className="text-xs text-slate-400 font-medium mb-8">Persentase pendaftar berdasarkan tujuan</p>
+                                    <div className="flex-1 flex flex-col justify-center items-center">
+                                        <div className="h-[200px] w-full">
+                                            <ResponsiveContainer width="100%" height="100%">
+                                                <PieChart>
+                                                    <Pie
+                                                        data={pieData}
+                                                        innerRadius={60}
+                                                        outerRadius={80}
+                                                        paddingAngle={5}
+                                                        dataKey="value"
+                                                    >
+                                                        {pieData.map((entry: any, index: number) => (
+                                                            <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                                                        ))}
+                                                    </Pie>
+                                                    <Tooltip />
+                                                </PieChart>
+                                            </ResponsiveContainer>
+                                        </div>
+                                        <div className="grid grid-cols-2 gap-x-8 gap-y-2 mt-6">
+                                            {pieData.slice(0, 4).map((item: any, i: number) => (
+                                                <div key={i} className="flex items-center gap-2">
+                                                    <div className="w-2 h-2 rounded-full" style={{ backgroundColor: COLORS[i] }}></div>
+                                                    <span className="text-[10px] font-bold text-slate-600 truncate uppercase">{item.name}</span>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </>
+                    )}
+
+                    {activeTab === 'Registrants' && (
+                        <div className="bg-white rounded-[32px] border border-slate-200 shadow-sm overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-500">
+                            <div className="p-8 border-b border-slate-100 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                                <div>
+                                    <h3 className="text-lg font-bold text-slate-900">Data Pendaftar Terbaru</h3>
+                                    <p className="text-xs text-slate-400 font-medium">Monitoring pendaftaran yang masuk secara berkelanjutan</p>
+                                </div>
+                                <div className="flex gap-3 flex-wrap">
+                                    {/* Moved Search Bar Here */}
+                                    <div className="relative hidden md:block group">
+                                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4 group-focus-within:text-blue-500 transition-colors" />
+                                        <input
+                                            type="text"
+                                            placeholder="Cari (Nama, NIK, HP)..."
+                                            value={searchTerm}
+                                            onChange={(e) => setSearchTerm(e.target.value)}
+                                            className="pl-10 pr-4 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 w-56 transition-all"
+                                        />
+                                    </div>
+
+                                    {/* Tujuan Filter */}
+                                    <div className="relative">
+                                        <button
+                                            onClick={() => {
+                                                setShowTujuanDropdown(!showTujuanDropdown);
+                                                setShowFilterDropdown(false);
+                                            }}
+                                            className={`flex items-center gap-2 px-4 py-2 border rounded-xl text-xs font-bold transition-all ${filterTujuan !== 'All' ? 'bg-blue-50 border-blue-200 text-blue-700' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}
+                                        >
+                                            <MapPin size={16} />
+                                            {filterTujuan === 'All' ? 'Tujuan' : (filterTujuan.length > 10 ? filterTujuan.slice(0, 10) + '...' : filterTujuan)}
+                                        </button>
+
+                                        {/* Tujuan Dropdown */}
+                                        {showTujuanDropdown && (
+                                            <div className="absolute top-full mt-2 left-0 w-64 max-h-80 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-lg z-50 p-2 animate-in fade-in zoom-in-95 duration-200 scrollbar-thin scrollbar-thumb-slate-200 scrollbar-track-transparent">
+                                                {destinations.map(tujuan => (
+                                                    <button
+                                                        key={tujuan}
+                                                        onClick={() => { setFilterTujuan(tujuan); setShowTujuanDropdown(false); }}
+                                                        className="w-full text-left px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 hover:text-blue-600 rounded-lg flex items-center justify-between transition-colors"
+                                                    >
+                                                        {tujuan === 'All' ? 'Semua Tujuan' : tujuan}
+                                                        {filterTujuan === tujuan && <Check size={14} className="text-blue-600" />}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    {/* Status Filter */}
+                                    <div className="relative">
+                                        <button
+                                            onClick={() => {
+                                                setShowFilterDropdown(!showFilterDropdown);
+                                                setShowTujuanDropdown(false);
+                                            }}
+                                            className={`flex items-center gap-2 px-4 py-2 border rounded-xl text-xs font-bold transition-all ${filterStatus !== 'All' ? 'bg-blue-50 border-blue-200 text-blue-700' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}
+                                        >
+                                            <Filter size={16} />
+                                            {filterStatus === 'All' ? 'Status' : filterStatus}
+                                        </button>
+
+                                        {/* Filter Dropdown */}
+                                        {showFilterDropdown && (
+                                            <div className="absolute top-full mt-2 left-0 w-48 bg-white border border-slate-200 rounded-xl shadow-lg z-50 p-2 animate-in fade-in zoom-in-95 duration-200">
+                                                {['All', 'Approved', 'Pending', 'Rejected'].map(status => (
+                                                    <button
+                                                        key={status}
+                                                        onClick={() => { setFilterStatus(status); setShowFilterDropdown(false); }}
+                                                        className="w-full text-left px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 hover:text-blue-600 rounded-lg flex items-center justify-between transition-colors"
+                                                    >
+                                                        {status === 'All' ? 'Semua Status' : status}
+                                                        {filterStatus === status && <Check size={14} className="text-blue-600" />}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    <button
+                                        onClick={handleExport}
+                                        disabled={isExporting}
+                                        className="flex items-center gap-2 px-4 py-2 bg-blue-900 text-white rounded-xl text-xs font-bold hover:bg-blue-800 transition-all shadow-md shadow-blue-900/10 disabled:opacity-50 disabled:cursor-not-allowed"
+                                    >
+                                        {isExporting ? (
+                                            <span className="animate-pulse">Exporting...</span>
+                                        ) : (
+                                            <>
+                                                <Download size={16} /> Export Excel
+                                            </>
+                                        )}
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-left">
+                                    <thead className="bg-slate-50/50">
+                                        <tr>
+                                            <th className="px-8 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Pendaftar</th>
+                                            <th className="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">NIK</th>
+                                            <th className="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Tujuan</th>
+                                            <th className="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Status</th>
+                                            <th className="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Tanggal</th>
+                                            <th className="px-8 py-4 text-center text-[10px] font-black text-slate-400 uppercase tracking-widest">Aksi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-slate-50 font-medium">
+                                        {isLoadingRegistrants ? (
+                                            <tr>
+                                                <td colSpan={6} className="px-8 py-8 text-center text-slate-400">Loading registrants...</td>
+                                            </tr>
+                                        ) : registrantsData.length === 0 ? (
+                                            <tr>
+                                                <td colSpan={6} className="px-8 py-8 text-center text-slate-400">
+                                                    {debouncedSearch || filterTujuan !== 'All' || filterStatus !== 'All' ? 'Tidak ditemukan data dengan filter ini.' : 'Belum ada pendaftar data.'}
+                                                </td>
+                                            </tr>
+                                        ) : (
+                                            registrantsData.map((row: any) => (
+                                                <tr key={row.id} className="hover:bg-slate-50/50 transition-colors">
+                                                    <td className="px-8 py-5">
+                                                        <div className="flex items-center gap-4">
+                                                            <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-400">
+                                                                <User size={20} />
+                                                            </div>
+                                                            <div>
+                                                                <p className="text-sm font-bold text-slate-900">{row.nama}</p>
+                                                                <p className="text-xs text-slate-400">{row.phone}</p>
+                                                            </div>
+                                                        </div>
+                                                    </td>
+                                                    <td className="px-6 py-5">
+                                                        <span className="text-sm text-slate-600 font-mono">{row.nik}</span>
+                                                    </td>
+                                                    <td className="px-6 py-5">
+                                                        <div className="flex items-center gap-2">
+                                                            <MapPin size={14} className="text-blue-500" />
+                                                            <span className="text-sm text-slate-700">{row.tujuan}</span>
+                                                        </div>
+                                                    </td>
+                                                    <td className="px-6 py-5">
+                                                        <div className={`inline-flex items-center px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-tighter ${row.status === 'Approved' ? 'bg-green-100 text-green-700' :
+                                                            row.status === 'Pending' ? 'bg-amber-100 text-amber-700' :
+                                                                row.status === 'Rejected' ? 'bg-red-100 text-red-700' :
+                                                                    'bg-slate-100 text-slate-700'
+                                                            }`}>
+                                                            {row.status}
+                                                        </div>
+                                                    </td>
+                                                    <td className="px-6 py-5 text-sm text-slate-500">
+                                                        {row.createdAt ? new Date(row.createdAt).toLocaleDateString('id-ID', {
+                                                            day: 'numeric',
+                                                            month: 'long',
+                                                            year: 'numeric'
+                                                        }) : row.date}
+                                                    </td>
+                                                    <td className="px-8 py-5 text-center">
+                                                        <button className="p-2 text-slate-400 hover:text-blue-600 transition-colors">
+                                                            <ExternalLink size={18} />
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                            ))
+                                        )}
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <div className="p-8 border-t border-slate-50 flex justify-between items-center text-xs text-slate-400 font-bold">
+                                <p>Menampilkan {registrantsData.length} data (Page {currentPage} of {totalPages}) ({totalRegistrants} total)</p>
+                                <div className="flex gap-2">
+                                    <button
+                                        disabled={currentPage <= 1 || isLoadingRegistrants}
+                                        onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                                        className={`px-3 py-1 border border-slate-200 rounded-lg transition-all ${currentPage <= 1 || isLoadingRegistrants ? 'opacity-50 cursor-not-allowed' : 'hover:border-blue-600 hover:text-blue-600'}`}
+                                    >
+                                        Sebelumnya
+                                    </button>
+                                    <button
+                                        disabled={currentPage >= totalPages || isLoadingRegistrants}
+                                        onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+                                        className={`px-3 py-1 border border-slate-200 rounded-lg transition-all ${currentPage >= totalPages || isLoadingRegistrants ? 'opacity-50 cursor-not-allowed' : 'hover:border-blue-600 hover:text-blue-600'}`}
+                                    >
+                                        Selanjutnya
+                                    </button>
                                 </div>
                             </div>
                         </div>
-                    </div>
-
-                    {/* Registrants Table */}
-                    <div className="bg-white rounded-[32px] border border-slate-200 shadow-sm overflow-hidden">
-                        <div className="p-8 border-b border-slate-100 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-                            <div>
-                                <h3 className="text-lg font-bold text-slate-900">Data Pendaftar Terbaru</h3>
-                                <p className="text-xs text-slate-400 font-medium">Monitoring pendaftaran yang masuk secara berkelanjutan</p>
-                            </div>
-                            <div className="flex gap-3">
-                                <button className="flex items-center gap-2 px-4 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 transition-all">
-                                    <Filter size={16} /> Filter
-                                </button>
-                                <button className="flex items-center gap-2 px-4 py-2 bg-blue-900 text-white rounded-xl text-xs font-bold hover:bg-blue-800 transition-all shadow-md shadow-blue-900/10">
-                                    <Download size={16} /> Export Excel
-                                </button>
-                            </div>
-                        </div>
-
-                        <div className="overflow-x-auto">
-                            <table className="w-full text-left">
-                                <thead className="bg-slate-50/50">
-                                    <tr>
-                                        <th className="px-8 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Pendaftar</th>
-                                        <th className="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">NIK</th>
-                                        <th className="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Tujuan</th>
-                                        <th className="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Status</th>
-                                        <th className="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Tanggal</th>
-                                        <th className="px-8 py-4 text-center text-[10px] font-black text-slate-400 uppercase tracking-widest">Aksi</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-slate-50 font-medium">
-                                    {MOCK_REGISTRANTS.map((row) => (
-                                        <tr key={row.id} className="hover:bg-slate-50/50 transition-colors">
-                                            <td className="px-8 py-5">
-                                                <div className="flex items-center gap-4">
-                                                    <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-400">
-                                                        <User size={20} />
-                                                    </div>
-                                                    <div>
-                                                        <p className="text-sm font-bold text-slate-900">{row.nama}</p>
-                                                        <p className="text-xs text-slate-400">{row.phone}</p>
-                                                    </div>
-                                                </div>
-                                            </td>
-                                            <td className="px-6 py-5">
-                                                <span className="text-sm text-slate-600 font-mono">{row.nik}</span>
-                                            </td>
-                                            <td className="px-6 py-5">
-                                                <div className="flex items-center gap-2">
-                                                    <MapPin size={14} className="text-blue-500" />
-                                                    <span className="text-sm text-slate-700">{row.tujuan}</span>
-                                                </div>
-                                            </td>
-                                            <td className="px-6 py-5">
-                                                <div className={`inline-flex items-center px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-tighter ${row.status === 'Approved' ? 'bg-green-100 text-green-700' :
-                                                    row.status === 'Pending' ? 'bg-amber-100 text-amber-700' :
-                                                        row.status === 'Rejected' ? 'bg-red-100 text-red-700' :
-                                                            'bg-slate-100 text-slate-700'
-                                                    }`}>
-                                                    {row.status}
-                                                </div>
-                                            </td>
-                                            <td className="px-6 py-5 text-sm text-slate-500">
-                                                {row.date}
-                                            </td>
-                                            <td className="px-8 py-5 text-center">
-                                                <button className="p-2 text-slate-400 hover:text-blue-600 transition-colors">
-                                                    <ExternalLink size={18} />
-                                                </button>
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-
-                        <div className="p-8 border-t border-slate-50 flex justify-between items-center text-xs text-slate-400 font-bold">
-                            <p>Menampilkan 6 dari 1,248 pendaftar</p>
-                            <div className="flex gap-2">
-                                <button className="px-3 py-1 border border-slate-200 rounded-lg opacity-50 cursor-not-allowed">Sebelumnya</button>
-                                <button className="px-3 py-1 border border-slate-200 rounded-lg hover:border-blue-600 hover:text-blue-600 transition-all">Selanjutnya</button>
-                            </div>
-                        </div>
-                    </div>
+                    )}
                 </div>
             </main>
         </div>

@@ -1,8 +1,10 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { getLandingStats } from '@/actions/landing-stats';
 import Head from 'next/head';
 import Image from 'next/image';
+import Link from 'next/link';
 import {
   Bus,
   MapPin,
@@ -17,7 +19,6 @@ import {
   Info
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import RegistrationForm from '@/components/RegistrationForm';
 
 export default function LandingPage() {
   const [scrolled, setScrolled] = useState(false);
@@ -30,10 +31,25 @@ export default function LandingPage() {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
+  const [realStats, setRealStats] = useState({
+    totalQuota: 1000,
+    totalRegistered: 0,
+    remainingQuota: 1000,
+    totalVerified: 0
+  });
+
+  useEffect(() => {
+    const fetchStats = async () => {
+      const data = await getLandingStats();
+      setRealStats(data);
+    };
+    fetchStats();
+  }, []);
+
   const stats = [
-    { label: 'Total Kuota', value: '1.000', icon: Users, color: 'text-blue-600' },
-    { label: 'Terdaftar', value: '642', icon: CheckCircle2, color: 'text-green-600' },
-    { label: 'Sisa Kuota', value: '358', icon: Info, color: 'text-amber-600' },
+    { label: 'Total Kuota', value: realStats.totalQuota.toLocaleString('id-ID'), icon: Users, color: 'text-blue-600' },
+    { label: 'Terdaftar', value: realStats.totalRegistered.toLocaleString('id-ID'), icon: CheckCircle2, color: 'text-green-600' },
+    { label: 'Sisa Kuota', value: realStats.remainingQuota.toLocaleString('id-ID'), icon: Info, color: 'text-amber-600' },
   ];
 
   const kabupaten = [
@@ -63,7 +79,7 @@ export default function LandingPage() {
             <a href="#" className="hover:text-blue-600 transition-colors">Beranda</a>
             <a href="#tata-cara" className="hover:text-blue-600 transition-colors">Tata Cara</a>
             <a href="#kuota" className="hover:text-blue-600 transition-colors">Cek Kuota</a>
-            <a href="#cek-status" className="hover:text-blue-600 transition-colors">Cek Status</a>
+            <Link href="/cek-status" className="hover:text-blue-600 transition-colors">Cek Status</Link>
             <a href="/admin/login" className="bg-blue-900 text-white px-5 py-2 rounded-full hover:bg-blue-800 transition-all shadow-md active:scale-95">
               Login Admin
             </a>
@@ -100,13 +116,13 @@ export default function LandingPage() {
                   Program Mudik Gratis Pemerintah Provinsi Sulawesi Tengah Tahun 2026. Prioritas untuk masyarakat kurang mampu, mahasiswa, dan pekerja sektor informal.
                 </p>
                 <div className="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start">
-                  <a href="#daftar" className="bg-blue-600 text-white px-8 py-4 rounded-xl font-bold text-lg hover:bg-blue-700 transition-all shadow-lg shadow-blue-200 flex items-center justify-center gap-2 group">
+                  <Link href="/register" className="bg-blue-600 text-white px-8 py-4 rounded-xl font-bold text-lg hover:bg-blue-700 transition-all shadow-lg shadow-blue-200 flex items-center justify-center gap-2 group">
                     Daftar Sekarang
                     <ChevronRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-                  </a>
-                  <a href="#cek-status" className="bg-white text-blue-900 border-2 border-slate-200 px-8 py-4 rounded-xl font-bold text-lg hover:border-blue-600 transition-all flex items-center justify-center gap-2">
+                  </Link>
+                  <Link href="/cek-status" className="bg-white text-blue-900 border-2 border-slate-200 px-8 py-4 rounded-xl font-bold text-lg hover:border-blue-600 transition-all flex items-center justify-center gap-2">
                     Cek Status
-                  </a>
+                  </Link>
                 </div>
               </motion.div>
             </div>
@@ -140,7 +156,7 @@ export default function LandingPage() {
                     </div>
                     <div>
                       <p className="text-[10px] text-slate-500 uppercase font-bold tracking-tighter">Terverifikasi</p>
-                      <p className="text-xl font-bold text-blue-950">1,240+</p>
+                      <p className="text-xl font-bold text-blue-950">{realStats.totalVerified.toLocaleString('id-ID')}</p>
                     </div>
                   </div>
                 </div>
@@ -179,10 +195,10 @@ export default function LandingPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
             {[
-              { title: 'Isi Formulir', desc: 'Lengkapi data diri dan unggah KTP/KK di website resmi.', icon: Smartphone },
+              { title: 'Buat Akun', desc: 'Lengkapi data diri anda dan unggah KTP anda', icon: Smartphone },
               { title: 'Verifikasi Data', desc: 'Petugas Dishub akan memvalidasi kelengkapan berkas Anda.', icon: ShieldCheck },
-              { title: 'Terima Tiket', desc: 'Jika disetujui, Anda akan menerima tiket via WhatsApp.', icon: Smartphone },
-              { title: 'Berangkat', desc: 'Datang ke titik kumpul sesuai jadwal dengan membawa identitas.', icon: Bus }
+              { title: 'Terima Tiket', desc: 'Jika disetujui, Anda akan menerima kode barcode.', icon: Smartphone },
+              { title: 'Berangkat', desc: 'Datang ke titik kumpul sesuai jadwal dengan bukti tiket anda.', icon: Bus }
             ].map((step, i) => (
               <div key={i} className="relative group">
                 <div className="bg-white p-8 rounded-3xl border border-slate-200 hover:border-blue-500 transition-all shadow-sm hover:shadow-xl relative z-10 flex flex-col items-center text-center h-full">
@@ -202,14 +218,20 @@ export default function LandingPage() {
       </section>
 
       {/* Registration Form Section */}
+      {/* Registration CTA Section */}
       <section id="daftar" className="py-24 bg-white">
         <div className="container mx-auto px-4 md:px-6">
-          <div className="max-w-4xl mx-auto">
-            <div className="text-center mb-12">
-              <h2 className="text-3xl md:text-5xl font-black text-blue-950 mb-4">Pendaftaran Mudik Gratis</h2>
-              <p className="text-slate-500">Lengkapi formulir pendaftaran di bawah ini untuk mendapatkan kuota mudik.</p>
-            </div>
-            <RegistrationForm />
+          <div className="max-w-4xl mx-auto text-center">
+            <h2 className="text-3xl md:text-5xl font-black text-blue-950 mb-6">Siap untuk Mudik Gratis?</h2>
+            <p className="text-slate-500 text-lg mb-10 max-w-2xl mx-auto">Kuota terbatas! Segera daftarkan diri Anda dan keluarga untuk mendapatkan tiket mudik gratis tahun ini.</p>
+
+            <Link
+              href="/register"
+              className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 px-8 rounded-full text-lg shadow-xl shadow-blue-200 hover:shadow-2xl hover:-translate-y-1 transition-all"
+            >
+              Daftar Sekarang
+              <Bus className="w-5 h-5" />
+            </Link>
           </div>
         </div>
       </section>
