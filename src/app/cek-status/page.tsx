@@ -68,7 +68,7 @@ export default function CheckStatusPage() {
                                     placeholder="16 digit angka NIK"
                                     maxLength={16}
                                     required
-                                    className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all"
+                                    className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-slate-900 placeholder-slate-400 bg-white"
                                 />
                             </div>
 
@@ -79,7 +79,7 @@ export default function CheckStatusPage() {
                                     name="phone"
                                     placeholder="Nomor HP yang didaftarkan"
                                     required
-                                    className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all"
+                                    className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-slate-900 placeholder-slate-400 bg-white"
                                 />
                             </div>
 

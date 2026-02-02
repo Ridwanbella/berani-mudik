@@ -3,6 +3,7 @@
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { supabase } from '@/lib/supabase';
+import { supabaseAdmin } from '@/lib/supabase-admin';
 import { revalidatePath } from 'next/cache';
 
 const registerSchema = z.object({
@@ -58,11 +59,14 @@ export async function submitRegistration(prevState: any, formData: FormData) {
             // Upload to Supabase Storage
             const fileExt = ktpFile.name.split('.').pop();
             const fileName = `${nik}-${Date.now()}.${fileExt}`;
-            const { data: uploadData, error: uploadError } = await supabase.storage
+
+            // Use supabaseAdmin to bypass RLS policies for upload
+            const { data: uploadData, error: uploadError } = await supabaseAdmin.storage
                 .from('documents')
                 .upload(`ktp/${fileName}`, ktpFile, {
                     cacheControl: '3600',
-                    upsert: false
+                    upsert: false,
+                    contentType: ktpFile.type // Ensure correct content type for PDF viewing
                 });
 
             if (uploadError) {

@@ -188,7 +188,7 @@ export default function RegistrationForm() {
                                         type="text"
                                         name="nik"
                                         placeholder="16 digit angka NIK"
-                                        className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all text-slate-900 bg-white"
+                                        className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all text-slate-900 placeholder-slate-400 bg-white"
                                         required
                                         maxLength={16}
                                         value={formData.nik}
@@ -218,7 +218,7 @@ export default function RegistrationForm() {
                                         type="text"
                                         name="nama"
                                         placeholder="Masukkan nama lengkap"
-                                        className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all text-slate-900 bg-white"
+                                        className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all text-slate-900 placeholder-slate-400 bg-white"
                                         required
                                         value={formData.nama}
                                         onChange={handleInputChange}
@@ -233,7 +233,7 @@ export default function RegistrationForm() {
                                         type="tel"
                                         name="phone"
                                         placeholder="Contoh: 081234567890"
-                                        className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all text-slate-900 bg-white"
+                                        className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all text-slate-900 placeholder-slate-400 bg-white"
                                         required
                                         value={formData.phone}
                                         onChange={handleInputChange}

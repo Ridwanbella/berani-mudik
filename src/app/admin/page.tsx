@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
-import { getDashboardStats, getTrafficStats, getRegistrants } from '@/actions/dashboard';
+import React, { useState, useEffect, Suspense } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { getDashboardStats, getTrafficStats, getRegistrants, updateRegistrantStatus } from '@/actions/dashboard';
 import {
     Bus,
     Users,
@@ -21,14 +21,18 @@ import {
     ExternalLink,
     PieChart as PieChartIcon,
     LayoutDashboard,
-    Check
+    Check,
+    X,
+    Eye
 } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import { MOCK_REGISTRANTS, CHART_DATA } from '@/lib/mockData';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar, LineChart, Line, Legend } from 'recharts';
 
-export default function AdminDashboard() {
-    const [activeTab, setActiveTab] = useState('Overview');
+function AdminDashboardContent() {
+    const searchParams = useSearchParams();
+    const initialTab = searchParams.get('tab') || 'Overview';
+    const [activeTab, setActiveTab] = useState(initialTab);
     const [searchTerm, setSearchTerm] = useState('');
     const [debouncedSearch, setDebouncedSearch] = useState('');
     const [filterStatus, setFilterStatus] = useState('All');
@@ -42,6 +46,12 @@ export default function AdminDashboard() {
     const handleLogout = () => {
         // In a real app, clear cookies/tokens here
         router.push('/');
+    };
+
+    // Handle tab change with URL sync
+    const handleTabChange = (tab: string) => {
+        setActiveTab(tab);
+        router.push(`/admin?tab=${tab}`, { scroll: false });
     };
 
     const COLORS = ['#1e3a8a', '#3b82f6', '#60a5fa', '#93c5fd', '#bfdbfe', '#dbeafe'];
@@ -62,6 +72,10 @@ export default function AdminDashboard() {
     const [totalPages, setTotalPages] = useState(1);
     const [totalRegistrants, setTotalRegistrants] = useState(0);
     const [isLoadingRegistrants, setIsLoadingRegistrants] = useState(false);
+
+    // Verification Modal State
+    const [selectedRegistrant, setSelectedRegistrant] = useState<any>(null);
+    const [isUpdating, setIsUpdating] = useState(false);
 
     const destinations = [
         'All',
@@ -135,8 +149,8 @@ export default function AdminDashboard() {
     const handleExport = async () => {
         try {
             setIsExporting(true);
-            // Fetch ALL matching records (limit: -1)
-            const { registrants } = await getRegistrants(1, -1, debouncedSearch, filterStatus, filterTujuan);
+            // Fetch ALL matching records (limit: -1), skip signed URLs for faster export
+            const { registrants } = await getRegistrants(1, -1, debouncedSearch, filterStatus, filterTujuan, true);
 
             // Define CSV Headers
             const headers = ['Nama', 'NIK', 'No HP', 'Tujuan', 'Status', 'Tanggal Daftar'];
@@ -170,6 +184,40 @@ export default function AdminDashboard() {
             alert("Gagal mengunduh data. Silakan coba lagi.");
         } finally {
             setIsExporting(false);
+        }
+    };
+
+    const handleVerify = async (status: 'Approved' | 'Rejected') => {
+        if (!selectedRegistrant) return;
+
+        try {
+            setIsUpdating(true);
+            const result = await updateRegistrantStatus(selectedRegistrant.id, status);
+
+            if (result.success) {
+                // Update local data to reflect change immediately
+                setRegistrantsData(prev => prev.map(r =>
+                    r.id === selectedRegistrant.id ? { ...r, status } : r
+                ));
+
+                // Update stats locally (approximate)
+                if (realStats) {
+                    const newStats = { ...realStats.stats };
+                    if (selectedRegistrant.status === 'Pending') newStats.pending--;
+                    if (status === 'Approved') newStats.verified++;
+                    if (status === 'Rejected') newStats.rejected++;
+                    setRealStats({ ...realStats, stats: newStats });
+                }
+
+                setSelectedRegistrant(null);
+            } else {
+                alert('Gagal memperbarui status');
+            }
+        } catch (error) {
+            console.error('Error updating status:', error);
+            alert('Terjadi kesalahan saat memperbarui status');
+        } finally {
+            setIsUpdating(false);
         }
     };
 
@@ -208,7 +256,7 @@ export default function AdminDashboard() {
                     ].map((item) => (
                         <button
                             key={item.label}
-                            onClick={() => setActiveTab(item.label)}
+                            onClick={() => handleTabChange(item.label)}
                             className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all ${activeTab === item.label
                                 ? 'bg-blue-50 text-blue-700 shadow-sm shadow-blue-100'
                                 : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'
@@ -455,7 +503,7 @@ export default function AdminDashboard() {
                                             placeholder="Cari (Nama, NIK, HP)..."
                                             value={searchTerm}
                                             onChange={(e) => setSearchTerm(e.target.value)}
-                                            className="pl-10 pr-4 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 w-56 transition-all"
+                                            className="pl-10 pr-4 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 w-56 transition-all"
                                         />
                                     </div>
 
@@ -598,8 +646,13 @@ export default function AdminDashboard() {
                                                         }) : row.date}
                                                     </td>
                                                     <td className="px-8 py-5 text-center">
-                                                        <button className="p-2 text-slate-400 hover:text-blue-600 transition-colors">
-                                                            <ExternalLink size={18} />
+                                                        <button
+                                                            onClick={() => setSelectedRegistrant(row)}
+                                                            className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors flex items-center gap-2 mx-auto"
+                                                            title="Verifikasi Data"
+                                                        >
+                                                            <Eye size={18} />
+                                                            <span className="text-xs font-bold">Verifikasi</span>
                                                         </button>
                                                     </td>
                                                 </tr>
@@ -632,6 +685,162 @@ export default function AdminDashboard() {
                     )}
                 </div>
             </main>
+
+            {/* Verification Modal */}
+            <AnimatePresence>
+                {selectedRegistrant && (
+                    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+                        <motion.div
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            onClick={() => setSelectedRegistrant(null)}
+                            className="absolute inset-0 bg-slate-900/50 backdrop-blur-sm"
+                        />
+
+                        <motion.div
+                            initial={{ opacity: 0, scale: 0.95, y: 20 }}
+                            animate={{ opacity: 1, scale: 1, y: 0 }}
+                            exit={{ opacity: 0, scale: 0.95, y: 20 }}
+                            className="bg-white rounded-3xl shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-hidden relative z-10 flex flex-col md:flex-row"
+                        >
+                            <button
+                                onClick={() => setSelectedRegistrant(null)}
+                                className="absolute top-4 right-4 p-2 bg-white/10 backdrop-blur rounded-full text-slate-500 hover:bg-slate-100 transition-colors z-20"
+                            >
+                                <X size={20} />
+                            </button>
+
+                            {/* Left Side: KTP Image */}
+                            <div className="w-full md:w-1/2 bg-slate-950 flex items-center justify-center p-6 relative group">
+                                <div className="absolute top-4 left-4 z-10 bg-black/50 text-white px-3 py-1 rounded-full text-xs font-bold backdrop-blur">
+                                    Foto KTP
+                                </div>
+                                {selectedRegistrant.ktpUrl ? (
+                                    <div className="relative w-full h-full min-h-[300px] flex items-center justify-center bg-slate-900 rounded-lg overflow-hidden">
+                                        {selectedRegistrant.ktpUrl.toLowerCase().endsWith('.pdf') ? (
+                                            <div className="w-full h-full flex flex-col items-center justify-center p-4">
+                                                <iframe
+                                                    src={`${selectedRegistrant.ktpUrl}#toolbar=0`}
+                                                    className="w-full h-[300px] md:h-full rounded-lg bg-white"
+                                                    title="Dokumen KTP"
+                                                />
+                                                <a
+                                                    href={selectedRegistrant.ktpUrl}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="mt-4 text-xs text-blue-400 hover:text-white underline"
+                                                >
+                                                    Buka PDF di tab baru
+                                                </a>
+                                            </div>
+                                        ) : (
+                                            // eslint-disable-next-line @next/next/no-img-element
+                                            <img
+                                                src={selectedRegistrant.ktpUrl}
+                                                alt="KTP"
+                                                className="max-w-full max-h-full object-contain"
+                                            />
+                                        )}
+                                    </div>
+                                ) : (
+                                    <div className="flex flex-col items-center gap-3 text-slate-500">
+                                        <AlertCircle size={48} />
+                                        <p className="font-medium">Tidak ada foto KTP</p>
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* Right Side: Details */}
+                            <div className="w-full md:w-1/2 p-8 flex flex-col">
+                                <div className="mb-6">
+                                    <h3 className="text-2xl font-bold text-slate-900">Verifikasi Pendaftar</h3>
+                                    <p className="text-slate-500 text-sm">Periksa data di bawah ini dengan seksama.</p>
+                                </div>
+
+                                <div className="space-y-6 flex-1 overflow-y-auto pr-2">
+                                    <div>
+                                        <label className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1 block">Data Diri</label>
+                                        <div className="bg-slate-50 p-4 rounded-xl space-y-3">
+                                            <div>
+                                                <p className="text-xs text-slate-500">Nama Lengkap</p>
+                                                <p className="font-bold text-slate-900 text-lg">{selectedRegistrant.nama}</p>
+                                            </div>
+                                            <div>
+                                                <p className="text-xs text-slate-500">NIK (Nomor Induk Kependudukan)</p>
+                                                <p className="font-mono font-bold text-slate-900 text-lg tracking-wider">{selectedRegistrant.nik}</p>
+                                            </div>
+                                            <div>
+                                                <p className="text-xs text-slate-500">Nomor WhatsApp</p>
+                                                <p className="font-bold text-slate-900">{selectedRegistrant.phone}</p>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <label className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1 block">Detail Perjalanan</label>
+                                        <div className="bg-blue-50 p-4 rounded-xl flex items-center gap-4">
+                                            <div className="bg-blue-100 p-3 rounded-lg text-blue-600">
+                                                <MapPin size={24} />
+                                            </div>
+                                            <div>
+                                                <p className="text-xs text-blue-500 font-bold uppercase">Tujuan Mudik</p>
+                                                <p className="font-bold text-blue-900 text-lg">{selectedRegistrant.tujuan}</p>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <label className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1 block">Status Saat Ini</label>
+                                        <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-black uppercase tracking-tighter ${selectedRegistrant.status === 'Approved' ? 'bg-green-100 text-green-700' :
+                                            selectedRegistrant.status === 'Pending' ? 'bg-amber-100 text-amber-700' :
+                                                selectedRegistrant.status === 'Rejected' ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-700'
+                                            }`}>
+                                            {selectedRegistrant.status}
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <div className="mt-8 grid grid-cols-2 gap-4 border-t border-slate-100 pt-6">
+                                    <button
+                                        onClick={() => handleVerify('Rejected')}
+                                        disabled={isUpdating}
+                                        className="py-3 px-4 rounded-xl border border-red-200 text-red-600 font-bold hover:bg-red-50 hover:border-red-300 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+                                    >
+                                        <X size={18} /> Tolak
+                                    </button>
+                                    <button
+                                        onClick={() => handleVerify('Approved')}
+                                        disabled={isUpdating}
+                                        className="py-3 px-4 rounded-xl bg-green-600 text-white font-bold hover:bg-green-700 transition-all shadow-lg shadow-green-600/20 flex items-center justify-center gap-2 disabled:opacity-50"
+                                    >
+                                        {isUpdating ? (
+                                            <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                                        ) : (
+                                            <>
+                                                <Check size={18} /> Setujui
+                                            </>
+                                        )}
+                                    </button>
+                                </div>
+                            </div>
+                        </motion.div>
+                    </div>
+                )
+                }
+            </AnimatePresence>
         </div>
+    );
+}
+
+export default function AdminDashboard() {
+    return (
+        <Suspense fallback={
+            <div className="min-h-screen flex items-center justify-center bg-slate-50">
+                <div className="animate-spin w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full"></div>
+            </div>
+        }>
+            <AdminDashboardContent />
+        </Suspense>
     );
 }
