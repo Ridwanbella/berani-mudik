@@ -1,6 +1,7 @@
 'use server';
 
 import { prisma } from '@/lib/prisma';
+import { supabaseAdmin } from '@/lib/supabase-admin';
 
 export async function getDashboardStats() {
     try {
@@ -170,7 +171,14 @@ export async function getTrafficStats(params: { type: 'yearly' | 'monthly' | 'da
     }
 }
 
-export async function getRegistrants(page: number = 1, limit: number = 10, query: string = '', status: string = '', tujuan: string = '') {
+export async function getRegistrants(
+    page: number = 1,
+    limit: number = 10,
+    query: string = '',
+    status: string = '',
+    tujuan: string = '',
+    skipSignedUrls: boolean = false
+) {
     try {
         const skip = (page - 1) * limit;
 
@@ -209,14 +217,81 @@ export async function getRegistrants(page: number = 1, limit: number = 10, query
             prisma.registrant.count({ where: whereCondition })
         ]);
 
+        // Skip signed URL generation for exports (much faster)
+        if (skipSignedUrls) {
+            return {
+                registrants,
+                total,
+                totalPages: limit === -1 ? 1 : Math.ceil(total / limit),
+                currentPage: page
+            };
+        }
+
+        // Batch Signed URL Generation (much faster than sequential)
+        // Collect all KTP paths that need signing
+        const pathsToSign: { index: number; path: string }[] = [];
+        registrants.forEach((reg, index) => {
+            if (reg.ktpUrl && reg.ktpUrl.includes('/documents/')) {
+                const parts = reg.ktpUrl.split('/documents/');
+                if (parts.length > 1) {
+                    pathsToSign.push({ index, path: parts[1] });
+                }
+            }
+        });
+
+        // Generate all signed URLs in a single batch request
+        let signedUrlsMap = new Map<number, string>();
+        if (pathsToSign.length > 0) {
+            try {
+                const { data, error } = await supabaseAdmin.storage
+                    .from('documents')
+                    .createSignedUrls(
+                        pathsToSign.map(p => p.path),
+                        3600 // 1 hour validity
+                    );
+
+                if (data && !error) {
+                    data.forEach((item, i) => {
+                        if (item.signedUrl) {
+                            signedUrlsMap.set(pathsToSign[i].index, item.signedUrl);
+                        }
+                    });
+                }
+            } catch (e) {
+                console.error("Batch signing error:", e);
+            }
+        }
+
+        // Apply signed URLs to registrants
+        const registrantsWithSignedUrls = registrants.map((reg, index) => ({
+            ...reg,
+            ktpUrl: signedUrlsMap.get(index) || reg.ktpUrl
+        }));
+
         return {
-            registrants,
+            registrants: registrantsWithSignedUrls,
             total,
-            totalPages: Math.ceil(total / limit),
+            totalPages: limit === -1 ? 1 : Math.ceil(total / limit),
             currentPage: page
         };
     } catch (error) {
         console.error("Get Registrants Error:", error);
         return { registrants: [], total: 0, totalPages: 0, currentPage: 1 };
+    }
+}
+
+export async function updateRegistrantStatus(id: string, status: 'Approved' | 'Rejected') {
+    try {
+        await prisma.registrant.update({
+            where: { id },
+            data: { status },
+        });
+
+        // In a real app, you might want to send an email/WA notification here
+
+        return { success: true };
+    } catch (error) {
+        console.error("Update Status Error:", error);
+        return { success: false, error: 'Failed to update status' };
     }
 }

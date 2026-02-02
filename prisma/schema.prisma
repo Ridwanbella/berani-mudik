@@ -1,6 +1,3 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -20,8 +17,8 @@ model Registrant {
   asal      String?
   tujuan    String
   kategori  String
-  ktpUrl    String?
   status    String   @default("Pending")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  ktpUrl    String?
 }
