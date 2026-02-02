@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { getDashboardStats } from '@/actions/dashboard';
 import {
     Bus,
     Users,
@@ -30,12 +31,31 @@ export default function AdminDashboard() {
 
     const COLORS = ['#1e3a8a', '#3b82f6', '#60a5fa', '#93c5fd', '#bfdbfe', '#dbeafe'];
 
+    // ... imports 
+    // imports moved to top
+
+    // ... inside AdminDashboard component
+    const [realStats, setRealStats] = useState<any>(null);
+
+    useEffect(() => {
+        const loadStats = async () => {
+            const data = await getDashboardStats();
+            if (data) setRealStats(data);
+        };
+        loadStats();
+    }, []);
+
     const stats = [
-        { label: 'Total Pendaftar', value: '1,248', icon: Users, color: 'text-blue-600', bg: 'bg-blue-50' },
-        { label: 'Terverifikasi', value: '842', icon: CheckCircle2, color: 'text-green-600', bg: 'bg-green-50' },
-        { label: 'Menunggu', value: '312', icon: Clock, color: 'text-amber-600', bg: 'bg-amber-50' },
-        { label: 'Ditolak', value: '94', icon: AlertCircle, color: 'text-red-600', bg: 'bg-red-50' },
+        { label: 'Total Pendaftar', value: realStats?.stats.total.toString() || '...', icon: Users, color: 'text-blue-600', bg: 'bg-blue-50' },
+        { label: 'Terverifikasi', value: realStats?.stats.verified.toString() || '...', icon: CheckCircle2, color: 'text-green-600', bg: 'bg-green-50' },
+        { label: 'Menunggu', value: realStats?.stats.pending.toString() || '...', icon: Clock, color: 'text-amber-600', bg: 'bg-amber-50' },
+        { label: 'Ditolak', value: realStats?.stats.rejected.toString() || '...', icon: AlertCircle, color: 'text-red-600', bg: 'bg-red-50' },
     ];
+
+    // Use realStats.chartData for PieChart if available
+    const pieData = realStats?.chartData || CHART_DATA;
+    // Use realStats.recentRegistrants for Table if available
+    const tableData = realStats?.recentRegistrants || MOCK_REGISTRANTS;
 
     return (
         <div className="min-h-screen bg-[#fcfcfd] flex">

@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { KABUPATEN_LIST } from '@/lib/constants';
+import { submitRegistration } from '@/actions/register';
 import {
     User,
     CreditCard,
@@ -35,14 +36,30 @@ export default function RegistrationForm() {
     const nextStep = () => setStep(s => s + 1);
     const prevStep = () => setStep(s => s - 1);
 
-    const handleSubmit = (e: React.FormEvent) => {
+    // moved import to top
+
+    // ... inside component
+    const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setIsSubmitting(true);
-        // Simulate API call
-        setTimeout(() => {
-            setIsSubmitting(false);
+
+        const formPayload = new FormData();
+        Object.entries(formData).forEach(([key, value]) => {
+            if (key === 'syaratOk') {
+                if (value) formPayload.append(key, 'on');
+            } else {
+                formPayload.append(key, value.toString());
+            }
+        });
+
+        const result = await submitRegistration(null, formPayload);
+
+        if (result.success) {
             setIsSuccess(true);
-        }, 2000);
+        } else {
+            alert(result.message || "Terjadi kesalahan");
+        }
+        setIsSubmitting(false);
     };
 
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
