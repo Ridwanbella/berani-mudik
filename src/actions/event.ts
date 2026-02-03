@@ -24,22 +24,7 @@ export async function getActiveEvent() {
 export async function getEventStats(eventId: number) {
     try {
         const destinations = await prisma.destination.findMany({
-            where: { eventId },
-            include: {
-                _count: {
-                    select: {
-                        // Registrants for this destination are indirectly linked via the Registrant table
-                        // But wait, Destination model doesn't have direct relation back to Registrant in my schema?
-                        // Let's check schema. Relation was: 
-                        // event has registrants.
-                        // registrant has destination string.
-                        // Ah, the Registrant model STILL uses `tujuan String`.
-                        // The Destination model is for managing quota.
-                        // So we count Registrants where `tujuan` matches `Destination.name` AND `eventId` matches.
-                        // This is a bit loose but fits the current string-based design without full refactor of Registrant.tujuan to Int FK.
-                    }
-                }
-            }
+            where: { eventId }
         });
 
         // Manual aggregation because of the string-based key
