@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { useActionState } from 'react';
 import { useFormStatus } from 'react-dom';
-import { checkStatus } from '@/actions/check-status';
+import { checkStatus, cancelRegistration } from '@/actions/check-status';
 import Link from 'next/link';
 import { ArrowLeft, Search, User, Users, MapPin, Calendar, Clock, CheckCircle2, XCircle, AlertCircle, Info } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';

@@ -2,6 +2,7 @@
 
 import { prisma } from '@/lib/prisma';
 import { z } from 'zod';
+import { revalidatePath } from 'next/cache';
 
 const checkStatusSchema = z.object({
     nik: z.string().length(16, "NIK harus 16 digit"),
@@ -26,17 +27,17 @@ export async function checkStatus(prevState: any, formData: FormData) {
     const { nik, phone } = validation.data;
 
     try {
+        // Find latest registration
         const registrant = await prisma.registrant.findFirst({
             where: {
                 nik: nik,
                 phone: phone,
             },
-            select: {
-                nama: true,
-                tujuan: true,
-                status: true,
-                createdAt: true,
-                kategori: true,
+            include: {
+                event: true // Include event to check deadline
+            },
+            orderBy: {
+                createdAt: 'desc'
             }
         });
 
@@ -58,5 +59,47 @@ export async function checkStatus(prevState: any, formData: FormData) {
             success: false,
             message: "Terjadi kesalahan sistem. Silakan coba lagi.",
         };
+    }
+}
+
+export async function cancelRegistration(registrantId: string, nik: string) {
+    if (!registrantId || !nik) return { success: false, message: "Invalid Request" };
+
+    try {
+        const registrant = await prisma.registrant.findUnique({
+            where: { id: registrantId },
+            include: { event: true }
+        });
+
+        if (!registrant || registrant.nik !== nik) {
+            return { success: false, message: "Data tidak ditemukan atau NIK tidak cocok." };
+        }
+
+        if (registrant.status === 'Cancelled') {
+            return { success: false, message: "Tiket sudah dibatalkan sebelumnya." };
+        }
+
+        // Check Deadline
+        if (registrant.event && registrant.event.endDate) {
+            if (new Date() > new Date(registrant.event.endDate)) {
+                return {
+                    success: false,
+                    message: "Maaf, batas waktu pembatalan (Deadline) sudah terlewati. Anda tidak dapat membatalkan tiket."
+                };
+            }
+        }
+
+        await prisma.registrant.update({
+            where: { id: registrantId },
+            data: { status: 'Cancelled' }
+        });
+
+        revalidatePath('/cek-status'); // Revalidate but since it useActionState might not update UI immediately unless re-fetched
+
+        return { success: true, message: "Tiket berhasil dibatalkan." };
+
+    } catch (error) {
+        console.error("Cancel Error:", error);
+        return { success: false, message: "Gagal membatalkan tiket." };
     }
 }

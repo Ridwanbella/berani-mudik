@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
-import { KABUPATEN_LIST } from '@/lib/constants';
+import React, { useState, useEffect } from 'react';
+import { getActiveEvent } from '@/actions/event';
 import { submitRegistration } from '@/actions/register';
 import {
     User,
@@ -35,6 +35,19 @@ export default function RegistrationForm() {
 
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [isSuccess, setIsSuccess] = useState(false);
+
+    // New Event State
+    const [activeEvent, setActiveEvent] = useState<any>(null);
+    const [isLoadingEvent, setIsLoadingEvent] = useState(true);
+
+    useEffect(() => {
+        const fetchEvent = async () => {
+            const event = await getActiveEvent();
+            setActiveEvent(event);
+            setIsLoadingEvent(false);
+        };
+        fetchEvent();
+    }, []);
 
     const nextStep = () => {
         if (!validateStep()) return;
@@ -89,6 +102,10 @@ export default function RegistrationForm() {
             formPayload.append('ktpFile', ktpFile);
         }
 
+        if (activeEvent) {
+            formPayload.append('eventId', activeEvent.id.toString());
+        }
+
         const result = await submitRegistration(null, formPayload);
 
         if (result.success) {
@@ -123,6 +140,28 @@ export default function RegistrationForm() {
         }
     };
 
+    if (isLoadingEvent) {
+        return (
+            <div className="bg-white rounded-3xl shadow-2xl border border-slate-100 p-12 text-center max-w-3xl mx-auto flex flex-col items-center justify-center min-h-[400px]">
+                <div className="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mb-4"></div>
+                <p className="text-slate-500">Memuat info event...</p>
+            </div>
+        );
+    }
+
+    if (!activeEvent || !activeEvent.isActive) {
+        return (
+            <div className="bg-white rounded-3xl shadow-2xl border border-slate-100 p-12 text-center max-w-3xl mx-auto">
+                <AlertCircle size={48} className="mx-auto text-amber-500 mb-4" />
+                <h2 className="text-2xl font-bold text-slate-800 mb-2">Pendaftaran Belum Dibuka</h2>
+                <p className="text-slate-500 mb-6">Mohon maaf, saat ini tidak ada event mudik yang sedang aktif atau pendaftaran telah ditutup.</p>
+                <div className="p-4 bg-slate-50 rounded-xl inline-block text-left">
+                    <p className="text-sm text-slate-600"><strong>Info:</strong> Pantau terus media sosial kami untuk informasi pembukaan pendaftaran selanjutnya.</p>
+                </div>
+            </div>
+        );
+    }
+
     if (isSuccess) {
         return (
             <motion.div
@@ -135,12 +174,12 @@ export default function RegistrationForm() {
                 </div>
                 <h2 className="text-3xl font-bold text-slate-900 mb-4">Pendaftaran Berhasil!</h2>
                 <p className="text-slate-600 mb-8 leading-relaxed">
-                    Terima kasih {formData.nama}. Data pendaftaran Anda telah kami terima dengan nomor registrasi <strong>#BM-2026-{Math.floor(1000 + Math.random() * 9000)}</strong>.
+                    Terima kasih {formData.nama}. Data pendaftaran Anda untuk event <strong>{activeEvent.name}</strong> telah kami terima.
                     <br /><br />
-                    Notifikasi konfirmasi akan dikirimkan ke nomor WhatsApp <strong>{formData.phone}</strong> dalam waktu maksimal 24 jam.
+                    Notifikasi konfirmasi akan dikirimkan ke nomor WhatsApp <strong>{formData.phone}</strong>.
                 </p>
                 <button
-                    onClick={() => window.location.reload()}
+                    onClick={() => window.location.href = '/'}
                     className="bg-blue-600 text-white px-8 py-3 rounded-xl font-bold hover:bg-blue-700 transition-all"
                 >
                     Kembali ke Beranda
@@ -176,9 +215,13 @@ export default function RegistrationForm() {
                         >
                             <div>
                                 <h3 className="text-2xl font-bold text-slate-900 mb-2">Data Identitas</h3>
-                                <p className="text-slate-500 text-sm mb-6">Pastikan data sesuai dengan KTP/KK asli Anda.</p>
+                                <div className="flex items-center gap-2 mb-6">
+                                    <span className="bg-blue-100 text-blue-700 text-xs font-bold px-2 py-1 rounded-md">{activeEvent.name}</span>
+                                    <p className="text-slate-500 text-sm">Pastikan data sesuai dengan KTP/KK asli Anda.</p>
+                                </div>
                             </div>
 
+                            {/* ... Fields ... */}
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                 <div className="space-y-2">
                                     <label className="text-sm font-bold text-slate-700 flex items-center gap-2">
@@ -281,7 +324,7 @@ export default function RegistrationForm() {
                         >
                             <div>
                                 <h3 className="text-2xl font-bold text-slate-900 mb-2">Rencana Perjalanan</h3>
-                                <p className="text-slate-500 text-sm mb-6">Pilih kabupaten tujuan Anda di Sulawesi Tengah.</p>
+                                <p className="text-slate-500 text-sm mb-6">Pilih kabupaten tujuan Anda untuk event <strong>{activeEvent.name}</strong>.</p>
                             </div>
 
                             <div className="space-y-4">
@@ -297,8 +340,8 @@ export default function RegistrationForm() {
                                         onChange={handleInputChange}
                                     >
                                         <option value="">-- Pilih Tujuan --</option>
-                                        {KABUPATEN_LIST.map(kab => (
-                                            <option key={kab} value={kab}>{kab}</option>
+                                        {activeEvent.destinations.map((dest: any) => (
+                                            <option key={dest.id} value={dest.name}>{dest.name}</option>
                                         ))}
                                     </select>
                                     {errors.tujuan && <p className="text-red-500 text-xs mt-1 font-medium flex items-center gap-1"><AlertCircle size={12} /> {errors.tujuan}</p>}
@@ -307,7 +350,7 @@ export default function RegistrationForm() {
                                 <div className="bg-amber-50 p-4 rounded-2xl border border-amber-100 flex gap-4">
                                     <AlertCircle className="text-amber-600 flex-shrink-0" />
                                     <p className="text-sm text-amber-800 leading-relaxed">
-                                        Kuota untuk tujuan <strong>{formData.tujuan || 'Kabupaten'}</strong> saat ini masih tersedia. Pendaftaran akan ditutup jika kuota telah terpenuhi.
+                                        Kuota untuk tujuan <strong>{formData.tujuan || 'Kabupaten'}</strong> saat ini masih tersedia. Pendaftaran akan ditutup jika kuota telah terpenuhi. <strong>Jika penuh, Anda otomatis masuk daftar cadangan (Reserved)</strong>.
                                     </p>
                                 </div>
                             </div>

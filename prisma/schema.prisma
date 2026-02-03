@@ -8,17 +8,51 @@ datasource db {
   directUrl = env("DIRECT_URL")
 }
 
+
+model Event {
+  id           Int           @id @default(autoincrement())
+  name         String
+  startDate    DateTime
+  endDate      DateTime
+  isActive     Boolean       @default(false)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  destinations Destination[]
+  registrants  Registrant[]
+}
+
+model Destination {
+  id        Int      @id @default(autoincrement())
+  name      String
+  quota     Int
+  isOpen    Boolean  @default(true)
+  eventId   Int
+  event     Event    @relation(fields: [eventId], references: [id])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model AppConfig {
+  id    Int    @id @default(autoincrement())
+  key   String @unique
+  value String
+}
+
 model Registrant {
   id        String   @id @default(cuid())
-  nik       String   @unique
+  nik       String
+  eventId   Int      @default(1) // Temporary default for migration, needs careful handling
+  event     Event    @relation(fields: [eventId], references: [id])
   nama      String
   phone     String
   email     String?
   asal      String?
   tujuan    String
   kategori  String
-  status    String   @default("Pending")
+  status    String   @default("Pending") // Pending, Approved, Rejected, Reserved, Cancelled
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   ktpUrl    String?
+
+  @@unique([nik, eventId])
 }
