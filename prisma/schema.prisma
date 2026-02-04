@@ -14,6 +14,7 @@ model Event {
   name         String
   startDate    DateTime
   endDate      DateTime
+  departureDate DateTime?
   cancellationDeadline DateTime?
   isActive     Boolean       @default(false)
   createdAt    DateTime      @default(now())

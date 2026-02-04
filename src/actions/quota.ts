@@ -10,6 +10,7 @@ const eventSchema = z.object({
     startDate: z.string().transform(str => new Date(str)),
     endDate: z.string().transform(str => new Date(str)),
     cancellationDeadline: z.string().optional().transform(str => str ? new Date(str) : null),
+    departureDate: z.string().optional().transform(str => str ? new Date(str) : null),
     isActive: z.boolean().optional(),
 });
 
@@ -26,6 +27,7 @@ export async function createEvent(prevState: any, formData: FormData) {
             startDate: formData.get('startDate'),
             endDate: formData.get('endDate'),
             cancellationDeadline: formData.get('cancellationDeadline'),
+            departureDate: formData.get('departureDate'),
             isActive: formData.get('isActive') === 'on'
         };
 

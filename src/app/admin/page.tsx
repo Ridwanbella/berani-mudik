@@ -1088,6 +1088,12 @@ function AdminDashboardContent() {
                                                             <Clock size={12} />
                                                             {new Date(event.startDate).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })} - {new Date(event.endDate).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}
                                                         </p>
+                                                        {event.departureDate && (
+                                                            <p className="text-xs text-blue-600 mt-0.5 font-bold flex items-center gap-2">
+                                                                <Bus size={12} />
+                                                                Berangkat: {new Date(event.departureDate).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}
+                                                            </p>
+                                                        )}
                                                     </div>
                                                 </div>
                                                 <div className="flex items-center gap-2">
@@ -1216,6 +1222,10 @@ function AdminDashboardContent() {
                                                 <p className="text-[10px] text-slate-400 mb-1">Lewat tanggal ini, peserta TIDAK BISA membatalkan tiket.</p>
                                                 <input name="cancellationDeadline" type="date" className="w-full border rounded-xl p-3 text-slate-900" />
                                             </div>
+                                            <div>
+                                                <label className="block text-sm font-bold text-slate-700 mb-1 text-blue-600">Tanggal Keberangkatan</label>
+                                                <input name="departureDate" type="date" className="w-full border rounded-xl p-3 text-slate-900" />
+                                            </div>
                                             <div className="flex items-center gap-2">
                                                 <input type="checkbox" name="isActive" id="active" className="w-5 h-5" />
                                                 <label htmlFor="active" className="font-bold text-slate-700">Set sebagai Event Aktif</label>
@@ -1282,6 +1292,10 @@ function AdminDashboardContent() {
                                             <div>
                                                 <label className="block text-sm font-bold text-slate-700 mb-1 text-red-600">Batas Pembatalan (Opsional)</label>
                                                 <input name="cancellationDeadline" type="date" defaultValue={editingEvent.cancellationDeadline ? new Date(editingEvent.cancellationDeadline).toISOString().split('T')[0] : ''} className="w-full border rounded-xl p-3 text-slate-900" />
+                                            </div>
+                                            <div>
+                                                <label className="block text-sm font-bold text-slate-700 mb-1 text-blue-600">Tanggal Keberangkatan</label>
+                                                <input name="departureDate" type="date" defaultValue={editingEvent.departureDate ? new Date(editingEvent.departureDate).toISOString().split('T')[0] : ''} className="w-full border rounded-xl p-3 text-slate-900" />
                                             </div>
                                             <div className="flex items-center gap-2">
                                                 <input type="checkbox" name="isActive" id="editActive" className="w-5 h-5" defaultChecked={editingEvent.isActive} />
