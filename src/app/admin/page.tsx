@@ -4,6 +4,7 @@ import React, { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { getDashboardStats, getTrafficStats, getRegistrants, updateRegistrantStatus, deleteRegistrant, updateRegistrantDestination } from '@/actions/dashboard';
 import { getEventsAdmin, createEvent, toggleEventStatus, addDestination, updateEvent, deleteEvent, updateDestination, deleteDestination } from '@/actions/quota';
+import { getBuses, createBus, updateBus, deleteBus } from '@/actions/bus';
 import {
     Bus,
     Users,
@@ -91,6 +92,80 @@ function AdminDashboardContent() {
     const [showDestinationModal, setShowDestinationModal] = useState<number | null>(null);
     const [editingEvent, setEditingEvent] = useState<any>(null);
     const [editingDestination, setEditingDestination] = useState<{ eventId: number; dest: any } | null>(null);
+
+    // Bus Management State
+    const [busesData, setBusesData] = useState<any[]>([]);
+    const [isLoadingBuses, setIsLoadingBuses] = useState(false);
+    const [selectedBusDest, setSelectedBusDest] = useState<number | null>(null); // Filter by destination ID
+    const [showBusModal, setShowBusModal] = useState(false);
+    const [editingBus, setEditingBus] = useState<any>(null); // If null, adding new. If set, editing.
+    // Derived state for bus destination filter
+    const uniqueBusDestinations = Array.from(new Set(eventsData.flatMap(e => e.destinations).map((d: any) => JSON.stringify({ id: d.id, name: d.name })))).map((s: any) => JSON.parse(s));
+
+    useEffect(() => {
+        if (activeTab === 'Daftar Bus') {
+            const fetchBuses = async () => {
+                setIsLoadingBuses(true);
+                // If selectedBusDest is null, maybe fetch all? or fetch first dest?
+                // Let's fetch all for now, logic in server action handles filter.
+                const res = await getBuses(selectedBusDest || undefined);
+                setBusesData(res);
+                setIsLoadingBuses(false);
+
+                // Also ensure events/destinations are loaded for the dropdown
+                if (eventsData.length === 0) {
+                    const events = await getEventsAdmin();
+                    setEventsData(events);
+                }
+            };
+            fetchBuses();
+        }
+    }, [activeTab, selectedBusDest, eventsData.length]);
+
+    const handleSaveBus = async (formData: FormData) => {
+        const name = formData.get('name') as string;
+        const nopol = formData.get('nopol') as string;
+        const seats = Number(formData.get('seats'));
+        const destinationId = Number(formData.get('destinationId'));
+
+        if (!destinationId) {
+            alert("Pilih tujuan terlebih dahulu");
+            return;
+        }
+
+        try {
+            if (editingBus) {
+                const res = await updateBus(editingBus.id, { name, nopol, seats, destinationId });
+                if (res.success) {
+                    setBusesData(prev => prev.map(b => b.id === editingBus.id ? res.bus : b));
+                    setEditingBus(null);
+                    setShowBusModal(false);
+                } else {
+                    alert(res.error);
+                }
+            } else {
+                const res = await createBus({ name, nopol, seats, destinationId });
+                if (res.success) {
+                    setBusesData(prev => [...prev, res.bus]);
+                    setShowBusModal(false);
+                } else {
+                    alert(res.error);
+                }
+            }
+        } catch (e) {
+            alert("Terjadi kesalahan teknis");
+        }
+    };
+
+    const handleDeleteBus = async (id: number) => {
+        if (!confirm("Yakin hapus bus ini?")) return;
+        const res = await deleteBus(id);
+        if (res.success) {
+            setBusesData(prev => prev.filter(b => b.id !== id));
+        } else {
+            alert(res.error);
+        }
+    };
 
     // Fetch Events logic
     useEffect(() => {
@@ -400,6 +475,7 @@ function AdminDashboardContent() {
                     {[
                         { label: 'Overview', icon: LayoutDashboard },
                         { label: 'Verification', icon: CheckCircle2 },
+                        { label: 'Daftar Bus', icon: Bus },
                         { label: 'Registrant', icon: Users },
                         { label: 'Quota Management', icon: PieChartIcon },
                         { label: 'Notifications', icon: Bell },
@@ -840,6 +916,137 @@ function AdminDashboardContent() {
                         </div>
                     )}
 
+                    {activeTab === 'Daftar Bus' && (
+                        <div className="space-y-6">
+                            <div className="flex justify-between items-center">
+                                <div>
+                                    <h3 className="text-2xl font-bold text-slate-900">Armada Bus</h3>
+                                    <p className="text-slate-500 text-sm">Kelola armada bus untuk setiap tujuan.</p>
+                                </div>
+                                <button
+                                    onClick={() => { setEditingBus(null); setShowBusModal(true); }}
+                                    className="bg-blue-600 text-white px-6 py-3 rounded-xl font-bold hover:bg-blue-700 transition-all flex items-center gap-2"
+                                >
+                                    <Plus size={20} /> Tambah Bus
+                                </button>
+                            </div>
+
+                            {/* Filter Destination */}
+                            <div className="bg-white p-4 rounded-2xl border border-slate-200 flex items-center gap-4">
+                                <Filter size={20} className="text-slate-400" />
+                                <select
+                                    className="bg-slate-50 border-none text-sm font-bold text-slate-700 rounded-lg p-2 focus:ring-0 cursor-pointer outline-none"
+                                    value={selectedBusDest || ''}
+                                    onChange={(e) => setSelectedBusDest(Number(e.target.value) || null)}
+                                >
+                                    <option value="">Semua Tujuan</option>
+                                    {uniqueBusDestinations.map((d: any) => (
+                                        <option key={d.id} value={d.id}>{d.name}</option>
+                                    ))}
+                                </select>
+                            </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                {isLoadingBuses ? (
+                                    <div className="col-span-3 text-center py-10 text-slate-500">Loading buses...</div>
+                                ) : busesData.length === 0 ? (
+                                    <div className="col-span-3 text-center py-10 text-slate-400 flex flex-col items-center">
+                                        <Bus size={48} className="mb-2 opacity-50" />
+                                        <p>Belum ada data bus. Silakan tambahkan.</p>
+                                    </div>
+                                ) : (
+                                    busesData.map((bus) => (
+                                        <div key={bus.id} className="bg-white border boundary-slate-200 rounded-2xl p-6 shadow-sm hover:shadow-md transition-all relative group">
+                                            <div className="flex justify-between items-start mb-4">
+                                                <div className="bg-blue-50 p-3 rounded-xl text-blue-600">
+                                                    <Bus size={24} />
+                                                </div>
+                                                <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                                    <button
+                                                        onClick={() => { setEditingBus(bus); setShowBusModal(true); }}
+                                                        className="p-2 text-slate-400 hover:bg-slate-50 hover:text-blue-600 rounded-lg transition-colors"
+                                                    >
+                                                        <Edit size={16} />
+                                                    </button>
+                                                    <button
+                                                        onClick={() => handleDeleteBus(bus.id)}
+                                                        className="p-2 text-slate-400 hover:bg-red-50 hover:text-red-600 rounded-lg transition-colors"
+                                                    >
+                                                        <Trash2 size={16} />
+                                                    </button>
+                                                </div>
+                                            </div>
+
+                                            <h4 className="font-bold text-lg text-slate-900 mb-1">{bus.name}</h4>
+                                            <div className="flex items-center gap-2 mb-4">
+                                                <span className="bg-slate-100 text-slate-600 text-xs font-mono font-bold px-2 py-1 rounded">{bus.nopol}</span>
+                                                <span className="text-xs text-slate-400">•</span>
+                                                <span className="text-xs font-bold text-blue-600 tracking-wide">{bus.destination?.name}</span>
+                                            </div>
+
+                                            <div className="flex items-center justify-between text-sm mt-4 pt-4 border-t border-slate-50">
+                                                <div className="text-slate-500 font-medium">Kapasitas</div>
+                                                <div className="font-bold text-slate-900">
+                                                    {bus._count?.registrants || 0} <span className="text-slate-400 font-normal">/</span> {bus.seats} Kursi
+                                                </div>
+                                            </div>
+                                            {/* Progress Bar */}
+                                            <div className="w-full bg-slate-100 h-2 rounded-full mt-3 overflow-hidden">
+                                                <div
+                                                    className={`h-full rounded-full ${(bus._count?.registrants || 0) >= bus.seats ? 'bg-red-500' : 'bg-green-500'
+                                                        }`}
+                                                    style={{ width: `${Math.min(100, ((bus._count?.registrants || 0) / bus.seats) * 100)}%` }}
+                                                ></div>
+                                            </div>
+                                        </div>
+                                    ))
+                                )}
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Bus Modal */}
+                    {showBusModal && (
+                        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+                            <div className="bg-white p-8 rounded-3xl w-full max-w-md shadow-2xl animate-in zoom-in-95 duration-200">
+                                <h3 className="text-xl font-bold mb-4 text-slate-900">{editingBus ? 'Edit Bus' : 'Tambah Bus Baru'}</h3>
+                                <form action={handleSaveBus} className="space-y-4">
+                                    <div>
+                                        <label className="block text-sm font-bold text-slate-700 mb-1">Nama Armada</label>
+                                        <input name="name" required placeholder="Contoh: Bus 01 (Pariwisata)" defaultValue={editingBus?.name} className="w-full border rounded-xl p-3 text-slate-900 bg-slate-50 focus:bg-white transition-colors" />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-bold text-slate-700 mb-1">Nomor Polisi (Nopol)</label>
+                                        <input name="nopol" required placeholder="Contoh: B 7777 AA" defaultValue={editingBus?.nopol} className="w-full border rounded-xl p-3 text-slate-900 bg-slate-50 focus:bg-white transition-colors uppercase" />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-bold text-slate-700 mb-1">Kapasitas Kursi</label>
+                                        <input name="seats" type="number" required min="1" placeholder="50" defaultValue={editingBus?.seats} className="w-full border rounded-xl p-3 text-slate-900 bg-slate-50 focus:bg-white transition-colors" />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-bold text-slate-700 mb-1">Tujuan</label>
+                                        <select
+                                            name="destinationId"
+                                            required
+                                            defaultValue={editingBus?.destinationId || selectedBusDest || ''}
+                                            className="w-full border rounded-xl p-3 text-slate-900 bg-slate-50 focus:bg-white transition-colors"
+                                        >
+                                            <option value="" disabled>Pilih Tujuan</option>
+                                            {uniqueBusDestinations.map((d: any) => (
+                                                <option key={d.id} value={d.id}>{d.name}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+
+                                    <div className="flex gap-3 pt-4">
+                                        <button type="button" onClick={() => setShowBusModal(false)} className="flex-1 py-3 font-bold text-slate-500 hover:bg-slate-50 rounded-xl">Batal</button>
+                                        <button type="submit" className="flex-1 py-3 font-bold bg-blue-600 text-white rounded-xl hover:bg-blue-700 shadow-lg shadow-blue-600/20">Simpan</button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    )}
+
                     {activeTab === 'Quota Management' && (
                         <div className="space-y-6">
                             <div className="flex justify-between items-center">
@@ -1214,6 +1421,28 @@ function AdminDashboardContent() {
                                                 <div>
                                                     <p className="text-xs text-blue-500 font-bold uppercase">Tujuan Mudik</p>
                                                     <p className="font-bold text-blue-900 text-lg">{selectedRegistrant.tujuan}</p>
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {/* Assigned Bus Display */}
+                                        {activeTab === 'Registrant' && selectedRegistrant.status === 'Approved' && (
+                                            <div className="mt-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                                                <div className="flex items-center gap-3 mb-2">
+                                                    <div className="bg-slate-200 p-2 rounded-lg text-slate-600">
+                                                        <Bus size={20} />
+                                                    </div>
+                                                    <div>
+                                                        <p className="text-xs text-slate-500 font-bold uppercase">Armada Bus</p>
+                                                        {selectedRegistrant.bus ? (
+                                                            <div className="flex items-center gap-2">
+                                                                <p className="font-bold text-slate-900">{selectedRegistrant.bus.name}</p>
+                                                                <span className="text-xs font-mono bg-slate-200 px-2 py-0.5 rounded text-slate-600 font-bold">{selectedRegistrant.bus.nopol}</span>
+                                                            </div>
+                                                        ) : (
+                                                            <p className="text-sm font-bold text-amber-600 italic">Belum dapat bus (Menunggu alokasi)</p>
+                                                        )}
+                                                    </div>
                                                 </div>
                                             </div>
                                         )}
