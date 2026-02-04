@@ -79,9 +79,9 @@ export async function cancelRegistration(registrantId: string, nik: string) {
             return { success: false, message: "Tiket sudah dibatalkan sebelumnya." };
         }
 
-        // Check Deadline
-        if (registrant.event && registrant.event.endDate) {
-            if (new Date() > new Date(registrant.event.endDate)) {
+        // Check Cancellation Deadline
+        if (registrant.event && registrant.event.cancellationDeadline) {
+            if (new Date() > new Date(registrant.event.cancellationDeadline)) {
                 return {
                     success: false,
                     message: "Maaf, batas waktu pembatalan (Deadline) sudah terlewati. Anda tidak dapat membatalkan tiket."

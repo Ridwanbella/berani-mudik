@@ -1211,6 +1211,11 @@ function AdminDashboardContent() {
                                                     <input name="endDate" type="date" required className="w-full border rounded-xl p-3 text-slate-900" />
                                                 </div>
                                             </div>
+                                            <div>
+                                                <label className="block text-sm font-bold text-slate-700 mb-1 text-red-600">Batas Pembatalan (Opsional)</label>
+                                                <p className="text-[10px] text-slate-400 mb-1">Lewat tanggal ini, peserta TIDAK BISA membatalkan tiket.</p>
+                                                <input name="cancellationDeadline" type="date" className="w-full border rounded-xl p-3 text-slate-900" />
+                                            </div>
                                             <div className="flex items-center gap-2">
                                                 <input type="checkbox" name="isActive" id="active" className="w-5 h-5" />
                                                 <label htmlFor="active" className="font-bold text-slate-700">Set sebagai Event Aktif</label>
@@ -1273,6 +1278,10 @@ function AdminDashboardContent() {
                                                     <label className="block text-sm font-bold text-slate-700 mb-1">Selesai (Deadline)</label>
                                                     <input name="endDate" type="date" required defaultValue={new Date(editingEvent.endDate).toISOString().split('T')[0]} className="w-full border rounded-xl p-3 text-slate-900" />
                                                 </div>
+                                            </div>
+                                            <div>
+                                                <label className="block text-sm font-bold text-slate-700 mb-1 text-red-600">Batas Pembatalan (Opsional)</label>
+                                                <input name="cancellationDeadline" type="date" defaultValue={editingEvent.cancellationDeadline ? new Date(editingEvent.cancellationDeadline).toISOString().split('T')[0] : ''} className="w-full border rounded-xl p-3 text-slate-900" />
                                             </div>
                                             <div className="flex items-center gap-2">
                                                 <input type="checkbox" name="isActive" id="editActive" className="w-5 h-5" defaultChecked={editingEvent.isActive} />
