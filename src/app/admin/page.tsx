@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { getDashboardStats, getTrafficStats, getRegistrants, updateRegistrantStatus } from '@/actions/dashboard';
+import { getDashboardStats, getTrafficStats, getRegistrants, updateRegistrantStatus, deleteRegistrant, updateRegistrantDestination } from '@/actions/dashboard';
 import { getEventsAdmin, createEvent, toggleEventStatus, addDestination, updateEvent, deleteEvent, updateDestination, deleteDestination } from '@/actions/quota';
 import {
     Bus,
@@ -296,7 +296,7 @@ function AdminDashboardContent() {
         }
     };
 
-    const handleVerify = async (status: 'Approved' | 'Rejected') => {
+    const handleVerify = async (status: 'Approved' | 'Rejected' | 'Pending') => {
         if (!selectedRegistrant) return;
 
         try {
@@ -304,27 +304,68 @@ function AdminDashboardContent() {
             const result = await updateRegistrantStatus(selectedRegistrant.id, status);
 
             if (result.success) {
-                // Update local data to reflect change immediately
+                // Update local data
                 setRegistrantsData(prev => prev.map(r =>
                     r.id === selectedRegistrant.id ? { ...r, status } : r
                 ));
 
-                // Update stats locally (approximate)
-                if (realStats) {
-                    const newStats = { ...realStats.stats };
-                    if (selectedRegistrant.status === 'Pending') newStats.pending--;
-                    if (status === 'Approved') newStats.verified++;
-                    if (status === 'Rejected') newStats.rejected++;
-                    setRealStats({ ...realStats, stats: newStats });
-                }
+                // Update stats locally (approximate) - Simplified for robustness
+                // Ideally, we'd refetch stats, but for UI responsiveness we can just close the modal.
 
                 setSelectedRegistrant(null);
+
+                // If in Verification tab and status is no longer Pending, remove from view? 
+                // YES, but filtered by useEffect or manually.
+                if (activeTab === 'Verification' && status !== 'Pending') {
+                    setRegistrantsData(prev => prev.filter(r => r.id !== selectedRegistrant.id));
+                }
+
             } else {
                 alert('Gagal memperbarui status');
             }
         } catch (error) {
             console.error('Error updating status:', error);
             alert('Terjadi kesalahan saat memperbarui status');
+        } finally {
+            setIsUpdating(false);
+        }
+    };
+
+    const handleDeleteRegistrant = async () => {
+        if (!selectedRegistrant || !confirm("Apakah Anda yakin ingin MENGHAPUS data pendaftar ini? Tindakan ini tidak dapat dibatalkan.")) return;
+
+        try {
+            setIsUpdating(true);
+            const res = await deleteRegistrant(selectedRegistrant.id);
+            if (res.success) {
+                setRegistrantsData(prev => prev.filter(r => r.id !== selectedRegistrant.id));
+                setSelectedRegistrant(null);
+            } else {
+                alert(res.error);
+            }
+        } catch (e) {
+            alert("Terjadi kesalahan saat menghapus.");
+        } finally {
+            setIsUpdating(false);
+        }
+    };
+
+    const handleUpdateDest = async (newDest: string) => {
+        if (!selectedRegistrant) return;
+        try {
+            setIsUpdating(true);
+            const res = await updateRegistrantDestination(selectedRegistrant.id, newDest);
+            if (res.success) {
+                setRegistrantsData(prev => prev.map(r =>
+                    r.id === selectedRegistrant.id ? { ...r, tujuan: newDest } : r
+                ));
+                setSelectedRegistrant((prev: any) => ({ ...prev, tujuan: newDest })); // Update modal view too
+                alert("Tujuan berhasil diubah.");
+            } else {
+                alert(res.error);
+            }
+        } catch (e) {
+            alert("Terjadi kesalahan saat mengubah tujuan.");
         } finally {
             setIsUpdating(false);
         }
@@ -760,11 +801,14 @@ function AdminDashboardContent() {
                                                     <td className="px-8 py-5 text-center">
                                                         <button
                                                             onClick={() => setSelectedRegistrant(row)}
-                                                            className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors flex items-center gap-2 mx-auto"
-                                                            title="Verifikasi Data"
+                                                            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm ${activeTab === 'Verification'
+                                                                ? 'bg-blue-600 text-white hover:bg-blue-700 shadow-blue-200'
+                                                                : 'border border-slate-200 text-slate-600 hover:bg-slate-50'
+                                                                }`}
+                                                            title={activeTab === 'Verification' ? "Verifikasi Data" : "Lihat Detail"}
                                                         >
-                                                            <Eye size={18} />
-                                                            <span className="text-xs font-bold">{activeTab === 'Verification' ? 'Verifikasi' : 'Detail / Edit'}</span>
+                                                            {activeTab === 'Verification' ? <Eye size={16} /> : <Eye size={16} />}
+                                                            <span>{activeTab === 'Verification' ? 'Validasi' : 'Detail'}</span>
                                                         </button>
                                                     </td>
                                                 </tr>
@@ -1117,8 +1161,10 @@ function AdminDashboardContent() {
                             {/* Right Side: Details */}
                             <div className="w-full md:w-1/2 p-8 flex flex-col">
                                 <div className="mb-6">
-                                    <h3 className="text-2xl font-bold text-slate-900">Verifikasi Pendaftar</h3>
-                                    <p className="text-slate-500 text-sm">Periksa data di bawah ini dengan seksama.</p>
+                                    <h3 className="text-2xl font-bold text-slate-900">{activeTab === 'Verification' ? 'Verifikasi Pendaftar' : 'Edit Data Pendaftar'}</h3>
+                                    <p className="text-slate-500 text-sm">
+                                        {activeTab === 'Verification' ? 'Periksa data di bawah ini dengan seksama.' : 'Perbarui data atau status pendaftar.'}
+                                    </p>
                                 </div>
 
                                 <div className="space-y-6 flex-1 overflow-y-auto pr-2">
@@ -1142,49 +1188,104 @@ function AdminDashboardContent() {
 
                                     <div>
                                         <label className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1 block">Detail Perjalanan</label>
-                                        <div className="bg-blue-50 p-4 rounded-xl flex items-center gap-4">
-                                            <div className="bg-blue-100 p-3 rounded-lg text-blue-600">
-                                                <MapPin size={24} />
+
+                                        {activeTab === 'Registrant' ? (
+                                            <div className="bg-blue-50 p-4 rounded-xl space-y-2">
+                                                <div className="flex items-center gap-2 mb-2">
+                                                    <MapPin size={20} className="text-blue-600" />
+                                                    <span className="font-bold text-blue-900">Ubah Tujuan</span>
+                                                </div>
+                                                <select
+                                                    className="w-full p-2 rounded-lg border-blue-200 bg-white text-sm font-bold text-slate-700 focus:ring-2 focus:ring-blue-500 outline-none"
+                                                    value={selectedRegistrant.tujuan}
+                                                    onChange={(e) => handleUpdateDest(e.target.value)}
+                                                    disabled={isUpdating}
+                                                >
+                                                    {destinations.filter(d => d !== 'All').map(dest => (
+                                                        <option key={dest} value={dest}>{dest}</option>
+                                                    ))}
+                                                </select>
                                             </div>
-                                            <div>
-                                                <p className="text-xs text-blue-500 font-bold uppercase">Tujuan Mudik</p>
-                                                <p className="font-bold text-blue-900 text-lg">{selectedRegistrant.tujuan}</p>
+                                        ) : (
+                                            <div className="bg-blue-50 p-4 rounded-xl flex items-center gap-4">
+                                                <div className="bg-blue-100 p-3 rounded-lg text-blue-600">
+                                                    <MapPin size={24} />
+                                                </div>
+                                                <div>
+                                                    <p className="text-xs text-blue-500 font-bold uppercase">Tujuan Mudik</p>
+                                                    <p className="font-bold text-blue-900 text-lg">{selectedRegistrant.tujuan}</p>
+                                                </div>
                                             </div>
-                                        </div>
+                                        )}
                                     </div>
 
                                     <div>
-                                        <label className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1 block">Status Saat Ini</label>
-                                        <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-black uppercase tracking-tighter ${selectedRegistrant.status === 'Approved' ? 'bg-green-100 text-green-700' :
-                                            selectedRegistrant.status === 'Pending' ? 'bg-amber-100 text-amber-700' :
-                                                selectedRegistrant.status === 'Rejected' ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-700'
-                                            }`}>
-                                            {selectedRegistrant.status}
-                                        </span>
+                                        <label className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1 block">Status</label>
+                                        {activeTab === 'Registrant' ? (
+                                            <div className="flex gap-2">
+                                                {['Pending', 'Approved', 'Rejected'].map(status => (
+                                                    <button
+                                                        key={status}
+                                                        onClick={() => handleVerify(status as any)}
+                                                        disabled={isUpdating}
+                                                        className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold uppercase transition-all ${selectedRegistrant.status === status
+                                                            ? (status === 'Approved' ? 'bg-green-600 text-white' : status === 'Pending' ? 'bg-amber-500 text-white' : 'bg-red-600 text-white')
+                                                            : 'bg-slate-100 text-slate-400 hover:bg-slate-200'
+                                                            }`}
+                                                    >
+                                                        {status}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        ) : (
+                                            <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-black uppercase tracking-tighter ${selectedRegistrant.status === 'Approved' ? 'bg-green-100 text-green-700' :
+                                                selectedRegistrant.status === 'Pending' ? 'bg-amber-100 text-amber-700' :
+                                                    selectedRegistrant.status === 'Rejected' ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-700'
+                                                }`}>
+                                                {selectedRegistrant.status}
+                                            </span>
+                                        )}
                                     </div>
                                 </div>
 
-                                <div className="mt-8 grid grid-cols-2 gap-4 border-t border-slate-100 pt-6">
-                                    <button
-                                        onClick={() => handleVerify('Rejected')}
-                                        disabled={isUpdating}
-                                        className="py-3 px-4 rounded-xl border border-red-200 text-red-600 font-bold hover:bg-red-50 hover:border-red-300 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
-                                    >
-                                        <X size={18} /> Tolak
-                                    </button>
-                                    <button
-                                        onClick={() => handleVerify('Approved')}
-                                        disabled={isUpdating}
-                                        className="py-3 px-4 rounded-xl bg-green-600 text-white font-bold hover:bg-green-700 transition-all shadow-lg shadow-green-600/20 flex items-center justify-center gap-2 disabled:opacity-50"
-                                    >
-                                        {isUpdating ? (
-                                            <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                                        ) : (
-                                            <>
-                                                <Check size={18} /> Setujui
-                                            </>
-                                        )}
-                                    </button>
+                                <div className="mt-8 border-t border-slate-100 pt-6">
+                                    {activeTab === 'Verification' ? (
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <button
+                                                onClick={() => handleVerify('Rejected')}
+                                                disabled={isUpdating}
+                                                className="py-3 px-4 rounded-xl border border-red-200 text-red-600 font-bold hover:bg-red-50 hover:border-red-300 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+                                            >
+                                                <X size={18} /> Tolak
+                                            </button>
+                                            <button
+                                                onClick={() => handleVerify('Approved')}
+                                                disabled={isUpdating}
+                                                className="py-3 px-4 rounded-xl bg-green-600 text-white font-bold hover:bg-green-700 transition-all shadow-lg shadow-green-600/20 flex items-center justify-center gap-2 disabled:opacity-50"
+                                            >
+                                                {isUpdating ? (
+                                                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                                                ) : (
+                                                    <>
+                                                        <Check size={18} /> Setujui
+                                                    </>
+                                                )}
+                                            </button>
+                                        </div>
+                                    ) : (
+                                        <div className="flex justify-between items-center bg-slate-50 p-4 rounded-xl">
+                                            <p className="text-xs text-slate-400 font-bold w-1/2">
+                                                Tindakan Berbahaya
+                                            </p>
+                                            <button
+                                                onClick={handleDeleteRegistrant}
+                                                disabled={isUpdating}
+                                                className="flex-1 py-2 px-4 rounded-lg bg-red-100 text-red-600 font-bold hover:bg-red-200 transition-all flex items-center justify-center gap-2 text-sm"
+                                            >
+                                                <Trash2 size={16} /> Hapus Data
+                                            </button>
+                                        </div>
+                                    )}
                                 </div>
                             </div>
                         </motion.div>

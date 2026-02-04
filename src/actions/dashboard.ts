@@ -280,7 +280,7 @@ export async function getRegistrants(
     }
 }
 
-export async function updateRegistrantStatus(id: string, status: 'Approved' | 'Rejected') {
+export async function updateRegistrantStatus(id: string, status: 'Approved' | 'Rejected' | 'Pending') {
     try {
         await prisma.registrant.update({
             where: { id },
@@ -292,6 +292,32 @@ export async function updateRegistrantStatus(id: string, status: 'Approved' | 'R
         return { success: true };
     } catch (error) {
         console.error("Update Status Error:", error);
+
         return { success: false, error: 'Failed to update status' };
+    }
+}
+
+export async function deleteRegistrant(id: string) {
+    try {
+        await prisma.registrant.delete({
+            where: { id },
+        });
+        return { success: true };
+    } catch (error) {
+        console.error("Delete Registrant Error:", error);
+        return { success: false, error: 'Failed to delete registrant' };
+    }
+}
+
+export async function updateRegistrantDestination(id: string, destination: string) {
+    try {
+        await prisma.registrant.update({
+            where: { id },
+            data: { tujuan: destination },
+        });
+        return { success: true };
+    } catch (error) {
+        console.error("Update Destination Error:", error);
+        return { success: false, error: 'Failed to update destination' };
     }
 }
