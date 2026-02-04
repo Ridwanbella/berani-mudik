@@ -114,7 +114,11 @@ export async function getEventsAdmin() {
     try {
         const events = await prisma.event.findMany({
             include: {
-                destinations: true,
+                destinations: {
+                    include: {
+                        buses: true
+                    }
+                },
                 _count: {
                     select: { registrants: true }
                 }
@@ -143,10 +147,14 @@ export async function getEventsAdmin() {
             const destinationsWithUsage = event.destinations.map((dest: any) => {
                 const found = usage.find(u => u.tujuan === dest.name);
                 const used = (found?._count as any)?._all || 0;
+                // Calculate bus capacity (Real Capacity)
+                const busCapacity = dest.buses?.reduce((sum: number, bus: any) => sum + bus.seats, 0) || 0;
+
                 return {
                     ...dest,
                     used,
-                    remaining: dest.quota - used
+                    remaining: dest.quota - used,
+                    busCapacity
                 };
             });
 

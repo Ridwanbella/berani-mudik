@@ -1132,7 +1132,8 @@ function AdminDashboardContent() {
                                                         <thead className="bg-slate-50">
                                                             <tr>
                                                                 <th className="px-4 py-3 font-bold text-slate-500">Tujuan</th>
-                                                                <th className="px-4 py-3 font-bold text-slate-500 text-center">Kuota</th>
+                                                                <th className="px-4 py-3 font-bold text-slate-500 text-center">Kuota (Daftar)</th>
+                                                                <th className="px-4 py-3 font-bold text-slate-500 text-center">Kapasitas Bus</th>
                                                                 <th className="px-4 py-3 font-bold text-slate-500 text-center">Terisi</th>
                                                                 <th className="px-4 py-3 font-bold text-slate-500 text-center">Sisa</th>
                                                                 <th className="px-4 py-3 font-bold text-slate-500 text-center">Aksi</th>
@@ -1142,7 +1143,20 @@ function AdminDashboardContent() {
                                                             {event.destinations.map((dest: any) => (
                                                                 <tr key={dest.id}>
                                                                     <td className="px-4 py-3 font-medium text-slate-700">{dest.name}</td>
-                                                                    <td className="px-4 py-3 text-center font-bold">{dest.quota}</td>
+                                                                    <td className="px-4 py-3 text-center font-bold text-slate-900">{dest.quota}</td>
+                                                                    <td className="px-4 py-3 text-center">
+                                                                        <div className="flex flex-col items-center justify-center">
+                                                                            <span className={`font-bold ${(dest.busCapacity || 0) < dest.quota ? 'text-red-500' : 'text-green-600'}`}>
+                                                                                {dest.busCapacity || 0} Kursi
+                                                                            </span>
+                                                                            {(dest.busCapacity || 0) < dest.quota && (
+                                                                                <span className="bg-red-100 text-red-600 text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 mt-1">
+                                                                                    <AlertCircle size={10} />
+                                                                                    Kurang {dest.quota - (dest.busCapacity || 0)}
+                                                                                </span>
+                                                                            )}
+                                                                        </div>
+                                                                    </td>
                                                                     <td className="px-4 py-3 text-center font-bold text-slate-700">{dest.used}</td>
                                                                     <td className={`px-4 py-3 text-center font-bold ${dest.remaining > 0 ? 'text-green-600' : 'text-red-500'}`}>{dest.remaining}</td>
                                                                     <td className="px-4 py-3 text-center">
@@ -1166,7 +1180,7 @@ function AdminDashboardContent() {
                                                                 </tr>
                                                             ))}
                                                             {event.destinations.length === 0 && (
-                                                                <tr><td colSpan={5} className="p-4 text-center text-slate-400 italic">Belum ada tujuan</td></tr>
+                                                                <tr><td colSpan={6} className="p-4 text-center text-slate-400 italic">Belum ada tujuan</td></tr>
                                                             )}
                                                         </tbody>
                                                     </table>
