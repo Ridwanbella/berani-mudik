@@ -56,6 +56,12 @@ function AdminDashboardContent() {
     // Handle tab change with URL sync
     const handleTabChange = (tab: string) => {
         setActiveTab(tab);
+        // Reset filters when switching tabs
+        if (tab === 'Verification') {
+            setFilterStatus('Pending');
+        } else if (tab === 'Registrant') {
+            setFilterStatus('All');
+        }
         router.push(`/admin?tab=${tab}`, { scroll: false });
     };
 
@@ -204,11 +210,24 @@ function AdminDashboardContent() {
 
     // Fetch Registrants when tab is active, page changes, or filters change
     useEffect(() => {
-        if (activeTab === 'Registrants') {
+        if (activeTab === 'Registrant' || activeTab === 'Verification') {
             const fetchRegistrants = async () => {
                 setIsLoadingRegistrants(true);
+
+                // Determine effective status filter
+                // If Verification tab, FORCE filterStatus to 'Pending' (or just pass it directly if we want to hide the dropdown)
+                // Actually, let's keep it simple: if Verification, pass 'Pending'. 
+                // But wait, if I change the state `filterStatus`, it triggers this effect again.
+                // Better strategy: Use a variable for the API call, don't necessarily sync it with the dropdown state if we want to isolate them.
+                // OR: When entering Verification tab, setFilterStatus('Pending').
+
+                let effectiveStatus = filterStatus;
+                if (activeTab === 'Verification') {
+                    effectiveStatus = 'Pending';
+                }
+
                 // Call server action with pagination, search, status, and tujuan filter
-                const res = await getRegistrants(currentPage, 10, debouncedSearch, filterStatus, filterTujuan);
+                const res = await getRegistrants(currentPage, 10, debouncedSearch, effectiveStatus, filterTujuan);
                 setRegistrantsData(res.registrants);
                 setTotalPages(res.totalPages);
                 setTotalRegistrants(res.total);
@@ -339,7 +358,8 @@ function AdminDashboardContent() {
                 <nav className="p-6 space-y-2 flex-1">
                     {[
                         { label: 'Overview', icon: LayoutDashboard },
-                        { label: 'Registrants', icon: Users },
+                        { label: 'Verification', icon: CheckCircle2 },
+                        { label: 'Registrant', icon: Users },
                         { label: 'Quota Management', icon: PieChartIcon },
                         { label: 'Notifications', icon: Bell },
                         { label: 'Settings', icon: Settings },
@@ -577,12 +597,12 @@ function AdminDashboardContent() {
                         </>
                     )}
 
-                    {activeTab === 'Registrants' && (
+                    {(activeTab === 'Registrant' || activeTab === 'Verification') && (
                         <div className="bg-white rounded-[32px] border border-slate-200 shadow-sm overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-500">
                             <div className="p-8 border-b border-slate-100 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                                 <div>
-                                    <h3 className="text-lg font-bold text-slate-900">Data Pendaftar Terbaru</h3>
-                                    <p className="text-xs text-slate-400 font-medium">Monitoring pendaftaran yang masuk secara berkelanjutan</p>
+                                    <h3 className="text-lg font-bold text-slate-900">{activeTab === 'Verification' ? 'Verifikasi Pendaftar Baru' : 'Data Semua Pendaftar'}</h3>
+                                    <p className="text-xs text-slate-400 font-medium">{activeTab === 'Verification' ? 'Validasi data pendaftar yang masuk (Pending)' : 'Kelola seluruh data pendaftar dan statusnya'}</p>
                                 </div>
                                 <div className="flex gap-3 flex-wrap">
                                     {/* Moved Search Bar Here */}
@@ -628,34 +648,36 @@ function AdminDashboardContent() {
                                     </div>
 
                                     {/* Status Filter */}
-                                    <div className="relative">
-                                        <button
-                                            onClick={() => {
-                                                setShowFilterDropdown(!showFilterDropdown);
-                                                setShowTujuanDropdown(false);
-                                            }}
-                                            className={`flex items-center gap-2 px-4 py-2 border rounded-xl text-xs font-bold transition-all ${filterStatus !== 'All' ? 'bg-blue-50 border-blue-200 text-blue-700' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}
-                                        >
-                                            <Filter size={16} />
-                                            {filterStatus === 'All' ? 'Status' : filterStatus}
-                                        </button>
+                                    {activeTab === 'Registrant' && (
+                                        <div className="relative">
+                                            <button
+                                                onClick={() => {
+                                                    setShowFilterDropdown(!showFilterDropdown);
+                                                    setShowTujuanDropdown(false);
+                                                }}
+                                                className={`flex items-center gap-2 px-4 py-2 border rounded-xl text-xs font-bold transition-all ${filterStatus !== 'All' ? 'bg-blue-50 border-blue-200 text-blue-700' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}
+                                            >
+                                                <Filter size={16} />
+                                                {filterStatus === 'All' ? 'Status' : filterStatus}
+                                            </button>
 
-                                        {/* Filter Dropdown */}
-                                        {showFilterDropdown && (
-                                            <div className="absolute top-full mt-2 left-0 w-48 bg-white border border-slate-200 rounded-xl shadow-lg z-50 p-2 animate-in fade-in zoom-in-95 duration-200">
-                                                {['All', 'Approved', 'Pending', 'Rejected'].map(status => (
-                                                    <button
-                                                        key={status}
-                                                        onClick={() => { setFilterStatus(status); setShowFilterDropdown(false); }}
-                                                        className="w-full text-left px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 hover:text-blue-600 rounded-lg flex items-center justify-between transition-colors"
-                                                    >
-                                                        {status === 'All' ? 'Semua Status' : status}
-                                                        {filterStatus === status && <Check size={14} className="text-blue-600" />}
-                                                    </button>
-                                                ))}
-                                            </div>
-                                        )}
-                                    </div>
+                                            {/* Filter Dropdown */}
+                                            {showFilterDropdown && (
+                                                <div className="absolute top-full mt-2 left-0 w-48 bg-white border border-slate-200 rounded-xl shadow-lg z-50 p-2 animate-in fade-in zoom-in-95 duration-200">
+                                                    {['All', 'Approved', 'Pending', 'Rejected'].map(status => (
+                                                        <button
+                                                            key={status}
+                                                            onClick={() => { setFilterStatus(status); setShowFilterDropdown(false); }}
+                                                            className="w-full text-left px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 hover:text-blue-600 rounded-lg flex items-center justify-between transition-colors"
+                                                        >
+                                                            {status === 'All' ? 'Semua Status' : status}
+                                                            {filterStatus === status && <Check size={14} className="text-blue-600" />}
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                            )}
+                                        </div>
+                                    )}
 
                                     <button
                                         onClick={handleExport}
@@ -742,7 +764,7 @@ function AdminDashboardContent() {
                                                             title="Verifikasi Data"
                                                         >
                                                             <Eye size={18} />
-                                                            <span className="text-xs font-bold">Verifikasi</span>
+                                                            <span className="text-xs font-bold">{activeTab === 'Verification' ? 'Verifikasi' : 'Detail / Edit'}</span>
                                                         </button>
                                                     </td>
                                                 </tr>
