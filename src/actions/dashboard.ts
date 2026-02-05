@@ -2,6 +2,7 @@
 
 import { prisma } from '@/lib/prisma';
 import { supabaseAdmin } from '@/lib/supabase-admin';
+import { assignBusToRegistrant } from './bus';
 
 export async function getDashboardStats() {
     try {
@@ -297,32 +298,11 @@ export async function updateRegistrantStatus(id: string, status: 'Approved' | 'R
             // Find destination ID based on string name (Logic limitation: Text mismatch risk)
             // Ideally registrant should have destinationId. 
             // For now, look up Destination by name
-            const dest = await prisma.destination.findFirst({
-                where: { name: registrant.tujuan }
-            });
-
-            if (dest) {
-                // Find buses for this destination
-                const buses = await prisma.bus.findMany({
-                    where: { destinationId: dest.id },
-                    include: { _count: { select: { registrants: true } } },
-                    orderBy: { name: 'asc' }
-                });
-
-                // Find first bus with available seats
-                const availableBus = buses.find(b => b._count.registrants < b.seats);
-
-                if (availableBus) {
-                    updateData.busId = availableBus.id;
-                } else {
-                    // Optional: Warn that no bus is available, but still approve? 
-                    // Or Fail approval?
-                    // User requirement: "if one bus is full, another passenger passing to another bus"
-                    // Implies we should assign. If all full, maybe we leave busId null (Waiting List) or Error.
-                    // Let's allow approval but return a warning if no bus found?
-                    // Or keep busId null.
-                    console.warn(`No bus available for destination ${registrant.tujuan}`);
-                }
+            if (process.env.NODE_ENV === 'development') {
+                // Trigger bus assignment logic
+                if (registrant) await assignBusToRegistrant(id, registrant.tujuan);
+            } else {
+                if (registrant) await assignBusToRegistrant(id, registrant.tujuan);
             }
         } else if (status === 'Pending' || status === 'Rejected') {
             // Remove bus assignment if rolled back

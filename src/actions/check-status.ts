@@ -34,7 +34,8 @@ export async function checkStatus(prevState: any, formData: FormData) {
                 phone: phone,
             },
             include: {
-                event: true // Include event to check deadline
+                event: true,
+                bus: true // Include Bus info too
             },
             orderBy: {
                 createdAt: 'desc'
@@ -48,9 +49,29 @@ export async function checkStatus(prevState: any, formData: FormData) {
             };
         }
 
+        // Find Group Members (Same Booking Code)
+        let groupMembers: any[] = [];
+        if (registrant.bookingCode) {
+            groupMembers = await prisma.registrant.findMany({
+                where: {
+                    bookingCode: registrant.bookingCode,
+                    id: { not: registrant.id } // Exclude self
+                },
+                include: {
+                    bus: true
+                },
+                orderBy: {
+                    createdAt: 'asc'
+                }
+            });
+        }
+
         return {
             success: true,
-            data: registrant,
+            data: {
+                ...registrant,
+                groupMembers
+            },
         };
 
     } catch (error) {

@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useState, useEffect } from 'react';
 import { getActiveEvent } from '@/actions/event';
@@ -36,9 +36,35 @@ export default function RegistrationForm() {
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [isSuccess, setIsSuccess] = useState(false);
 
+    const [passengers, setPassengers] = useState<any[]>([]);
+
     // New Event State
     const [activeEvent, setActiveEvent] = useState<any>(null);
     const [isLoadingEvent, setIsLoadingEvent] = useState(true);
+
+    const addPassenger = () => {
+        if (passengers.length >= 4) return;
+        setPassengers([...passengers, { nik: '', nama: '', kategori: 'Umum' }]);
+    };
+
+    const removePassenger = (index: number) => {
+        setPassengers(passengers.filter((_, i) => i !== index));
+    };
+
+    const handlePassengerChange = (index: number, field: string, value: string) => {
+        const newPax = [...passengers];
+        newPax[index] = { ...newPax[index], [field]: value };
+        setPassengers(newPax);
+
+        // Clear errors
+        if (errors[`pax_${index}_${field}`]) {
+            setErrors(prev => {
+                const newErr = { ...prev };
+                delete newErr[`pax_${index}_${field}`];
+                return newErr;
+            });
+        }
+    };
 
     useEffect(() => {
         const fetchEvent = async () => {
@@ -59,32 +85,30 @@ export default function RegistrationForm() {
         const newErrors: Record<string, string> = {};
 
         if (step === 1) {
-            if (!formData.nik || formData.nik.length !== 16) {
-                newErrors.nik = "NIK harus 16 digit";
-            }
-            if (!formData.nama || formData.nama.length < 3) {
-                newErrors.nama = "Nama terlalu pendek (min. 3 karakter)";
-            }
-            if (!ktpFile) {
-                newErrors.ktpFile = "Wajib upload foto KTP";
-            }
-            if (!formData.phone) {
-                newErrors.phone = "Nomor WhatsApp wajib diisi";
-            }
+            if (!formData.nik || formData.nik.length !== 16) newErrors.nik = "NIK harus 16 digit";
+            if (!formData.nama || formData.nama.length < 3) newErrors.nama = "Nama terlalu pendek (min. 3 karakter)";
+            if (!ktpFile) newErrors.ktpFile = "Wajib upload foto KTP";
+            if (!formData.phone) newErrors.phone = "Nomor WhatsApp wajib diisi";
+
+            // Validate Passengers
+            passengers.forEach((p, idx) => {
+                if (!p.nik || p.nik.length !== 16) newErrors[`pax_${idx}_nik`] = "NIK harus 16 digit";
+                if (!p.nama || p.nama.length < 3) newErrors[`pax_${idx}_nama`] = "Nama terlalu pendek";
+                if (p.nik === formData.nik) newErrors[`pax_${idx}_nik`] = "NIK tidak boleh sama dengan Pemesan";
+                // Check duplicates within passengers
+                const otherNiks = passengers.filter((_, i) => i !== idx).map(x => x.nik);
+                if (otherNiks.includes(p.nik)) newErrors[`pax_${idx}_nik`] = "NIK sudah digunakan penumpang lain";
+            });
         }
         if (step === 2) {
-            if (!formData.tujuan) {
-                newErrors.tujuan = "Mohon pilih salah satu tujuan";
-            }
+            if (!formData.tujuan) newErrors.tujuan = "Mohon pilih salah satu tujuan";
         }
 
         setErrors(newErrors);
         return Object.keys(newErrors).length === 0;
     };
 
-    // moved import to top
 
-    // ... inside component
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setIsSubmitting(true);
@@ -98,13 +122,11 @@ export default function RegistrationForm() {
             }
         });
 
-        if (ktpFile) {
-            formPayload.append('ktpFile', ktpFile);
-        }
+        if (ktpFile) formPayload.append('ktpFile', ktpFile);
+        if (activeEvent) formPayload.append('eventId', activeEvent.id.toString());
 
-        if (activeEvent) {
-            formPayload.append('eventId', activeEvent.id.toString());
-        }
+        // Append Passengers JSON
+        formPayload.append('passengers', JSON.stringify(passengers));
 
         const result = await submitRegistration(null, formPayload);
 
@@ -139,6 +161,7 @@ export default function RegistrationForm() {
             setKtpFile(file);
         }
     };
+
 
     if (isLoadingEvent) {
         return (
@@ -298,6 +321,78 @@ export default function RegistrationForm() {
                                         <option>Lansia</option>
                                         <option>Difabel</option>
                                     </select>
+                                </div>
+                            </div>
+
+                            {/* Additional Passengers Section */}
+                            <div className="border-t border-slate-200 pt-6">
+                                <div className="flex justify-between items-center mb-4">
+                                    <h4 className="font-bold text-slate-800">Penumpang Tambahan ({passengers.length}/4)</h4>
+                                    {passengers.length < 4 && (
+                                        <button
+                                            type="button"
+                                            onClick={addPassenger}
+                                            className="text-sm bg-blue-50 text-blue-600 px-3 py-2 rounded-lg font-bold hover:bg-blue-100 transition-colors flex items-center gap-1"
+                                        >
+                                            + Tambah
+                                        </button>
+                                    )}
+                                </div>
+
+                                <div className="space-y-4">
+                                    {passengers.map((pax, idx) => (
+                                        <motion.div
+                                            key={idx}
+                                            initial={{ opacity: 0, height: 0 }}
+                                            animate={{ opacity: 1, height: 'auto' }}
+                                            className="bg-slate-50 p-4 rounded-xl border border-slate-200 relative"
+                                        >
+                                            <button
+                                                type="button"
+                                                onClick={() => removePassenger(idx)}
+                                                className="absolute top-2 right-2 text-red-400 hover:text-red-600"
+                                            >
+                                                <AlertCircle size={16} />
+                                            </button>
+
+                                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                                <div>
+                                                    <input
+                                                        placeholder="NIK (16 Digit)"
+                                                        maxLength={16}
+                                                        className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm text-slate-900 bg-white"
+                                                        value={pax.nik}
+                                                        onChange={(e) => handlePassengerChange(idx, 'nik', e.target.value)}
+                                                    />
+                                                    {errors[`pax_${idx}_nik`] && <p className="text-red-500 text-xs mt-1">{errors[`pax_${idx}_nik`]}</p>}
+                                                </div>
+                                                <div>
+                                                    <input
+                                                        placeholder="Nama Lengkap"
+                                                        className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm text-slate-900 bg-white"
+                                                        value={pax.nama}
+                                                        onChange={(e) => handlePassengerChange(idx, 'nama', e.target.value)}
+                                                    />
+                                                    {errors[`pax_${idx}_nama`] && <p className="text-red-500 text-xs mt-1">{errors[`pax_${idx}_nama`]}</p>}
+                                                </div>
+                                                <div>
+                                                    <select
+                                                        className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm text-slate-900 bg-white"
+                                                        value={pax.kategori}
+                                                        onChange={(e) => handlePassengerChange(idx, 'kategori', e.target.value)}
+                                                    >
+                                                        <option>Umum</option>
+                                                        <option>Mahasiswa / Pelajar</option>
+                                                        <option>Lansia</option>
+                                                        <option>Difabel</option>
+                                                    </select>
+                                                </div>
+                                            </div>
+                                        </motion.div>
+                                    ))}
+                                    {passengers.length === 0 && (
+                                        <p className="text-sm text-slate-400 italic">Tidak ada penumpang tambahan.</p>
+                                    )}
                                 </div>
                             </div>
 

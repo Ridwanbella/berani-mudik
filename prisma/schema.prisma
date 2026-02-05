@@ -58,6 +58,7 @@ model Registrant {
   nik       String
   eventId   Int      @default(1) // Temporary default for migration, needs careful handling
   event     Event    @relation(fields: [eventId], references: [id])
+  bookingCode String? // Group Booking Code
   nama      String
   phone     String
   email     String?

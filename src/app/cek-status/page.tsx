@@ -172,6 +172,37 @@ export default function CheckStatusPage() {
                                             <p>Selamat! Pendaftaran Anda disetujui. Silakan datang ke kantor Dishub untuk pengambilan tiket dengan membawa KTP asli.</p>
                                         </div>
                                     )}
+
+                                    {/* Group Members Section */}
+                                    {state.data.groupMembers && state.data.groupMembers.length > 0 && (
+                                        <div className="mt-8 border-t border-slate-100 pt-8">
+                                            <h3 className="font-bold text-slate-800 mb-4 flex items-center gap-2">
+                                                <Users size={18} className="text-blue-600" />
+                                                Daftar Penumpang (Satu Kode Booking)
+                                            </h3>
+                                            <div className="space-y-3">
+                                                <div className="bg-slate-800 text-white px-4 py-2 rounded-lg text-sm font-bold inline-block mb-2">
+                                                    Kode Booking: {state.data.bookingCode}
+                                                </div>
+
+                                                {state.data.groupMembers.map((member: any) => (
+                                                    <div key={member.id} className="bg-slate-50 p-4 rounded-xl border border-slate-200 flex justify-between items-center">
+                                                        <div>
+                                                            <p className="font-bold text-slate-800 text-sm">{member.nama}</p>
+                                                            <p className="text-xs text-slate-500">NIK: {member.nik}</p>
+                                                            <span className={`text-xs font-bold px-2 py-1 rounded-md mt-1 inline-block ${member.status === 'Approved' ? 'bg-green-100 text-green-600' :
+                                                                    member.status === 'Rejected' ? 'bg-red-100 text-red-600' :
+                                                                        member.status === 'Reserved' ? 'bg-purple-100 text-purple-600' :
+                                                                            'bg-amber-100 text-amber-600'
+                                                                }`}>
+                                                                {member.status}
+                                                            </span>
+                                                        </div>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
                                 </motion.div>
                             )}
                         </AnimatePresence>
