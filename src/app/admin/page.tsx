@@ -2,8 +2,9 @@
 
 import React, { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { getDashboardStats, getTrafficStats, getRegistrants, updateRegistrantStatus } from '@/actions/dashboard';
+import { getDashboardStats, getTrafficStats, getRegistrants, updateRegistrantStatus, deleteRegistrant, updateRegistrantDestination } from '@/actions/dashboard';
 import { getEventsAdmin, createEvent, toggleEventStatus, addDestination, updateEvent, deleteEvent, updateDestination, deleteDestination } from '@/actions/quota';
+import { getBuses, createBus, updateBus, deleteBus } from '@/actions/bus';
 import {
     Bus,
     Users,
@@ -56,6 +57,12 @@ function AdminDashboardContent() {
     // Handle tab change with URL sync
     const handleTabChange = (tab: string) => {
         setActiveTab(tab);
+        // Reset filters when switching tabs
+        if (tab === 'Verification') {
+            setFilterStatus('Pending');
+        } else if (tab === 'Registrant') {
+            setFilterStatus('All');
+        }
         router.push(`/admin?tab=${tab}`, { scroll: false });
     };
 
@@ -85,6 +92,80 @@ function AdminDashboardContent() {
     const [showDestinationModal, setShowDestinationModal] = useState<number | null>(null);
     const [editingEvent, setEditingEvent] = useState<any>(null);
     const [editingDestination, setEditingDestination] = useState<{ eventId: number; dest: any } | null>(null);
+
+    // Bus Management State
+    const [busesData, setBusesData] = useState<any[]>([]);
+    const [isLoadingBuses, setIsLoadingBuses] = useState(false);
+    const [selectedBusDest, setSelectedBusDest] = useState<number | null>(null); // Filter by destination ID
+    const [showBusModal, setShowBusModal] = useState(false);
+    const [editingBus, setEditingBus] = useState<any>(null); // If null, adding new. If set, editing.
+    // Derived state for bus destination filter
+    const uniqueBusDestinations = Array.from(new Set(eventsData.flatMap(e => e.destinations).map((d: any) => JSON.stringify({ id: d.id, name: d.name })))).map((s: any) => JSON.parse(s));
+
+    useEffect(() => {
+        if (activeTab === 'Daftar Bus') {
+            const fetchBuses = async () => {
+                setIsLoadingBuses(true);
+                // If selectedBusDest is null, maybe fetch all? or fetch first dest?
+                // Let's fetch all for now, logic in server action handles filter.
+                const res = await getBuses(selectedBusDest || undefined);
+                setBusesData(res);
+                setIsLoadingBuses(false);
+
+                // Also ensure events/destinations are loaded for the dropdown
+                if (eventsData.length === 0) {
+                    const events = await getEventsAdmin();
+                    setEventsData(events);
+                }
+            };
+            fetchBuses();
+        }
+    }, [activeTab, selectedBusDest, eventsData.length]);
+
+    const handleSaveBus = async (formData: FormData) => {
+        const name = formData.get('name') as string;
+        const nopol = formData.get('nopol') as string;
+        const seats = Number(formData.get('seats'));
+        const destinationId = Number(formData.get('destinationId'));
+
+        if (!destinationId) {
+            alert("Pilih tujuan terlebih dahulu");
+            return;
+        }
+
+        try {
+            if (editingBus) {
+                const res = await updateBus(editingBus.id, { name, nopol, seats, destinationId });
+                if (res.success) {
+                    setBusesData(prev => prev.map(b => b.id === editingBus.id ? res.bus : b));
+                    setEditingBus(null);
+                    setShowBusModal(false);
+                } else {
+                    alert(res.error);
+                }
+            } else {
+                const res = await createBus({ name, nopol, seats, destinationId });
+                if (res.success) {
+                    setBusesData(prev => [...prev, res.bus]);
+                    setShowBusModal(false);
+                } else {
+                    alert(res.error);
+                }
+            }
+        } catch (e) {
+            alert("Terjadi kesalahan teknis");
+        }
+    };
+
+    const handleDeleteBus = async (id: number) => {
+        if (!confirm("Yakin hapus bus ini?")) return;
+        const res = await deleteBus(id);
+        if (res.success) {
+            setBusesData(prev => prev.filter(b => b.id !== id));
+        } else {
+            alert(res.error);
+        }
+    };
 
     // Fetch Events logic
     useEffect(() => {
@@ -204,11 +285,24 @@ function AdminDashboardContent() {
 
     // Fetch Registrants when tab is active, page changes, or filters change
     useEffect(() => {
-        if (activeTab === 'Registrants') {
+        if (activeTab === 'Registrant' || activeTab === 'Verification') {
             const fetchRegistrants = async () => {
                 setIsLoadingRegistrants(true);
+
+                // Determine effective status filter
+                // If Verification tab, FORCE filterStatus to 'Pending' (or just pass it directly if we want to hide the dropdown)
+                // Actually, let's keep it simple: if Verification, pass 'Pending'. 
+                // But wait, if I change the state `filterStatus`, it triggers this effect again.
+                // Better strategy: Use a variable for the API call, don't necessarily sync it with the dropdown state if we want to isolate them.
+                // OR: When entering Verification tab, setFilterStatus('Pending').
+
+                let effectiveStatus = filterStatus;
+                if (activeTab === 'Verification') {
+                    effectiveStatus = 'Pending';
+                }
+
                 // Call server action with pagination, search, status, and tujuan filter
-                const res = await getRegistrants(currentPage, 10, debouncedSearch, filterStatus, filterTujuan);
+                const res = await getRegistrants(currentPage, 10, debouncedSearch, effectiveStatus, filterTujuan);
                 setRegistrantsData(res.registrants);
                 setTotalPages(res.totalPages);
                 setTotalRegistrants(res.total);
@@ -277,7 +371,7 @@ function AdminDashboardContent() {
         }
     };
 
-    const handleVerify = async (status: 'Approved' | 'Rejected') => {
+    const handleVerify = async (status: 'Approved' | 'Rejected' | 'Pending') => {
         if (!selectedRegistrant) return;
 
         try {
@@ -285,27 +379,68 @@ function AdminDashboardContent() {
             const result = await updateRegistrantStatus(selectedRegistrant.id, status);
 
             if (result.success) {
-                // Update local data to reflect change immediately
+                // Update local data
                 setRegistrantsData(prev => prev.map(r =>
                     r.id === selectedRegistrant.id ? { ...r, status } : r
                 ));
 
-                // Update stats locally (approximate)
-                if (realStats) {
-                    const newStats = { ...realStats.stats };
-                    if (selectedRegistrant.status === 'Pending') newStats.pending--;
-                    if (status === 'Approved') newStats.verified++;
-                    if (status === 'Rejected') newStats.rejected++;
-                    setRealStats({ ...realStats, stats: newStats });
-                }
+                // Update stats locally (approximate) - Simplified for robustness
+                // Ideally, we'd refetch stats, but for UI responsiveness we can just close the modal.
 
                 setSelectedRegistrant(null);
+
+                // If in Verification tab and status is no longer Pending, remove from view? 
+                // YES, but filtered by useEffect or manually.
+                if (activeTab === 'Verification' && status !== 'Pending') {
+                    setRegistrantsData(prev => prev.filter(r => r.id !== selectedRegistrant.id));
+                }
+
             } else {
                 alert('Gagal memperbarui status');
             }
         } catch (error) {
             console.error('Error updating status:', error);
             alert('Terjadi kesalahan saat memperbarui status');
+        } finally {
+            setIsUpdating(false);
+        }
+    };
+
+    const handleDeleteRegistrant = async () => {
+        if (!selectedRegistrant || !confirm("Apakah Anda yakin ingin MENGHAPUS data pendaftar ini? Tindakan ini tidak dapat dibatalkan.")) return;
+
+        try {
+            setIsUpdating(true);
+            const res = await deleteRegistrant(selectedRegistrant.id);
+            if (res.success) {
+                setRegistrantsData(prev => prev.filter(r => r.id !== selectedRegistrant.id));
+                setSelectedRegistrant(null);
+            } else {
+                alert(res.error);
+            }
+        } catch (e) {
+            alert("Terjadi kesalahan saat menghapus.");
+        } finally {
+            setIsUpdating(false);
+        }
+    };
+
+    const handleUpdateDest = async (newDest: string) => {
+        if (!selectedRegistrant) return;
+        try {
+            setIsUpdating(true);
+            const res = await updateRegistrantDestination(selectedRegistrant.id, newDest);
+            if (res.success) {
+                setRegistrantsData(prev => prev.map(r =>
+                    r.id === selectedRegistrant.id ? { ...r, tujuan: newDest } : r
+                ));
+                setSelectedRegistrant((prev: any) => ({ ...prev, tujuan: newDest })); // Update modal view too
+                alert("Tujuan berhasil diubah.");
+            } else {
+                alert(res.error);
+            }
+        } catch (e) {
+            alert("Terjadi kesalahan saat mengubah tujuan.");
         } finally {
             setIsUpdating(false);
         }
@@ -339,7 +474,9 @@ function AdminDashboardContent() {
                 <nav className="p-6 space-y-2 flex-1">
                     {[
                         { label: 'Overview', icon: LayoutDashboard },
-                        { label: 'Registrants', icon: Users },
+                        { label: 'Verification', icon: CheckCircle2 },
+                        { label: 'Daftar Bus', icon: Bus },
+                        { label: 'Registrant', icon: Users },
                         { label: 'Quota Management', icon: PieChartIcon },
                         { label: 'Notifications', icon: Bell },
                         { label: 'Settings', icon: Settings },
@@ -577,12 +714,12 @@ function AdminDashboardContent() {
                         </>
                     )}
 
-                    {activeTab === 'Registrants' && (
+                    {(activeTab === 'Registrant' || activeTab === 'Verification') && (
                         <div className="bg-white rounded-[32px] border border-slate-200 shadow-sm overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-500">
                             <div className="p-8 border-b border-slate-100 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                                 <div>
-                                    <h3 className="text-lg font-bold text-slate-900">Data Pendaftar Terbaru</h3>
-                                    <p className="text-xs text-slate-400 font-medium">Monitoring pendaftaran yang masuk secara berkelanjutan</p>
+                                    <h3 className="text-lg font-bold text-slate-900">{activeTab === 'Verification' ? 'Verifikasi Pendaftar Baru' : 'Data Semua Pendaftar'}</h3>
+                                    <p className="text-xs text-slate-400 font-medium">{activeTab === 'Verification' ? 'Validasi data pendaftar yang masuk (Pending)' : 'Kelola seluruh data pendaftar dan statusnya'}</p>
                                 </div>
                                 <div className="flex gap-3 flex-wrap">
                                     {/* Moved Search Bar Here */}
@@ -628,34 +765,36 @@ function AdminDashboardContent() {
                                     </div>
 
                                     {/* Status Filter */}
-                                    <div className="relative">
-                                        <button
-                                            onClick={() => {
-                                                setShowFilterDropdown(!showFilterDropdown);
-                                                setShowTujuanDropdown(false);
-                                            }}
-                                            className={`flex items-center gap-2 px-4 py-2 border rounded-xl text-xs font-bold transition-all ${filterStatus !== 'All' ? 'bg-blue-50 border-blue-200 text-blue-700' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}
-                                        >
-                                            <Filter size={16} />
-                                            {filterStatus === 'All' ? 'Status' : filterStatus}
-                                        </button>
+                                    {activeTab === 'Registrant' && (
+                                        <div className="relative">
+                                            <button
+                                                onClick={() => {
+                                                    setShowFilterDropdown(!showFilterDropdown);
+                                                    setShowTujuanDropdown(false);
+                                                }}
+                                                className={`flex items-center gap-2 px-4 py-2 border rounded-xl text-xs font-bold transition-all ${filterStatus !== 'All' ? 'bg-blue-50 border-blue-200 text-blue-700' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}
+                                            >
+                                                <Filter size={16} />
+                                                {filterStatus === 'All' ? 'Status' : filterStatus}
+                                            </button>
 
-                                        {/* Filter Dropdown */}
-                                        {showFilterDropdown && (
-                                            <div className="absolute top-full mt-2 left-0 w-48 bg-white border border-slate-200 rounded-xl shadow-lg z-50 p-2 animate-in fade-in zoom-in-95 duration-200">
-                                                {['All', 'Approved', 'Pending', 'Rejected'].map(status => (
-                                                    <button
-                                                        key={status}
-                                                        onClick={() => { setFilterStatus(status); setShowFilterDropdown(false); }}
-                                                        className="w-full text-left px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 hover:text-blue-600 rounded-lg flex items-center justify-between transition-colors"
-                                                    >
-                                                        {status === 'All' ? 'Semua Status' : status}
-                                                        {filterStatus === status && <Check size={14} className="text-blue-600" />}
-                                                    </button>
-                                                ))}
-                                            </div>
-                                        )}
-                                    </div>
+                                            {/* Filter Dropdown */}
+                                            {showFilterDropdown && (
+                                                <div className="absolute top-full mt-2 left-0 w-48 bg-white border border-slate-200 rounded-xl shadow-lg z-50 p-2 animate-in fade-in zoom-in-95 duration-200">
+                                                    {['All', 'Approved', 'Pending', 'Rejected'].map(status => (
+                                                        <button
+                                                            key={status}
+                                                            onClick={() => { setFilterStatus(status); setShowFilterDropdown(false); }}
+                                                            className="w-full text-left px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 hover:text-blue-600 rounded-lg flex items-center justify-between transition-colors"
+                                                        >
+                                                            {status === 'All' ? 'Semua Status' : status}
+                                                            {filterStatus === status && <Check size={14} className="text-blue-600" />}
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                            )}
+                                        </div>
+                                    )}
 
                                     <button
                                         onClick={handleExport}
@@ -738,11 +877,14 @@ function AdminDashboardContent() {
                                                     <td className="px-8 py-5 text-center">
                                                         <button
                                                             onClick={() => setSelectedRegistrant(row)}
-                                                            className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors flex items-center gap-2 mx-auto"
-                                                            title="Verifikasi Data"
+                                                            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm ${activeTab === 'Verification'
+                                                                ? 'bg-blue-600 text-white hover:bg-blue-700 shadow-blue-200'
+                                                                : 'border border-slate-200 text-slate-600 hover:bg-slate-50'
+                                                                }`}
+                                                            title={activeTab === 'Verification' ? "Verifikasi Data" : "Lihat Detail"}
                                                         >
-                                                            <Eye size={18} />
-                                                            <span className="text-xs font-bold">Verifikasi</span>
+                                                            {activeTab === 'Verification' ? <Eye size={16} /> : <Eye size={16} />}
+                                                            <span>{activeTab === 'Verification' ? 'Validasi' : 'Detail'}</span>
                                                         </button>
                                                     </td>
                                                 </tr>
@@ -770,6 +912,137 @@ function AdminDashboardContent() {
                                         Selanjutnya
                                     </button>
                                 </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {activeTab === 'Daftar Bus' && (
+                        <div className="space-y-6">
+                            <div className="flex justify-between items-center">
+                                <div>
+                                    <h3 className="text-2xl font-bold text-slate-900">Armada Bus</h3>
+                                    <p className="text-slate-500 text-sm">Kelola armada bus untuk setiap tujuan.</p>
+                                </div>
+                                <button
+                                    onClick={() => { setEditingBus(null); setShowBusModal(true); }}
+                                    className="bg-blue-600 text-white px-6 py-3 rounded-xl font-bold hover:bg-blue-700 transition-all flex items-center gap-2"
+                                >
+                                    <Plus size={20} /> Tambah Bus
+                                </button>
+                            </div>
+
+                            {/* Filter Destination */}
+                            <div className="bg-white p-4 rounded-2xl border border-slate-200 flex items-center gap-4">
+                                <Filter size={20} className="text-slate-400" />
+                                <select
+                                    className="bg-slate-50 border-none text-sm font-bold text-slate-700 rounded-lg p-2 focus:ring-0 cursor-pointer outline-none"
+                                    value={selectedBusDest || ''}
+                                    onChange={(e) => setSelectedBusDest(Number(e.target.value) || null)}
+                                >
+                                    <option value="">Semua Tujuan</option>
+                                    {uniqueBusDestinations.map((d: any) => (
+                                        <option key={d.id} value={d.id}>{d.name}</option>
+                                    ))}
+                                </select>
+                            </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                {isLoadingBuses ? (
+                                    <div className="col-span-3 text-center py-10 text-slate-500">Loading buses...</div>
+                                ) : busesData.length === 0 ? (
+                                    <div className="col-span-3 text-center py-10 text-slate-400 flex flex-col items-center">
+                                        <Bus size={48} className="mb-2 opacity-50" />
+                                        <p>Belum ada data bus. Silakan tambahkan.</p>
+                                    </div>
+                                ) : (
+                                    busesData.map((bus) => (
+                                        <div key={bus.id} className="bg-white border boundary-slate-200 rounded-2xl p-6 shadow-sm hover:shadow-md transition-all relative group">
+                                            <div className="flex justify-between items-start mb-4">
+                                                <div className="bg-blue-50 p-3 rounded-xl text-blue-600">
+                                                    <Bus size={24} />
+                                                </div>
+                                                <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                                    <button
+                                                        onClick={() => { setEditingBus(bus); setShowBusModal(true); }}
+                                                        className="p-2 text-slate-400 hover:bg-slate-50 hover:text-blue-600 rounded-lg transition-colors"
+                                                    >
+                                                        <Edit size={16} />
+                                                    </button>
+                                                    <button
+                                                        onClick={() => handleDeleteBus(bus.id)}
+                                                        className="p-2 text-slate-400 hover:bg-red-50 hover:text-red-600 rounded-lg transition-colors"
+                                                    >
+                                                        <Trash2 size={16} />
+                                                    </button>
+                                                </div>
+                                            </div>
+
+                                            <h4 className="font-bold text-lg text-slate-900 mb-1">{bus.name}</h4>
+                                            <div className="flex items-center gap-2 mb-4">
+                                                <span className="bg-slate-100 text-slate-600 text-xs font-mono font-bold px-2 py-1 rounded">{bus.nopol}</span>
+                                                <span className="text-xs text-slate-400">•</span>
+                                                <span className="text-xs font-bold text-blue-600 tracking-wide">{bus.destination?.name}</span>
+                                            </div>
+
+                                            <div className="flex items-center justify-between text-sm mt-4 pt-4 border-t border-slate-50">
+                                                <div className="text-slate-500 font-medium">Kapasitas</div>
+                                                <div className="font-bold text-slate-900">
+                                                    {bus._count?.registrants || 0} <span className="text-slate-400 font-normal">/</span> {bus.seats} Kursi
+                                                </div>
+                                            </div>
+                                            {/* Progress Bar */}
+                                            <div className="w-full bg-slate-100 h-2 rounded-full mt-3 overflow-hidden">
+                                                <div
+                                                    className={`h-full rounded-full ${(bus._count?.registrants || 0) >= bus.seats ? 'bg-red-500' : 'bg-green-500'
+                                                        }`}
+                                                    style={{ width: `${Math.min(100, ((bus._count?.registrants || 0) / bus.seats) * 100)}%` }}
+                                                ></div>
+                                            </div>
+                                        </div>
+                                    ))
+                                )}
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Bus Modal */}
+                    {showBusModal && (
+                        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+                            <div className="bg-white p-8 rounded-3xl w-full max-w-md shadow-2xl animate-in zoom-in-95 duration-200">
+                                <h3 className="text-xl font-bold mb-4 text-slate-900">{editingBus ? 'Edit Bus' : 'Tambah Bus Baru'}</h3>
+                                <form action={handleSaveBus} className="space-y-4">
+                                    <div>
+                                        <label className="block text-sm font-bold text-slate-700 mb-1">Nama Armada</label>
+                                        <input name="name" required placeholder="Contoh: Bus 01 (Pariwisata)" defaultValue={editingBus?.name} className="w-full border rounded-xl p-3 text-slate-900 bg-slate-50 focus:bg-white transition-colors" />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-bold text-slate-700 mb-1">Nomor Polisi (Nopol)</label>
+                                        <input name="nopol" required placeholder="Contoh: B 7777 AA" defaultValue={editingBus?.nopol} className="w-full border rounded-xl p-3 text-slate-900 bg-slate-50 focus:bg-white transition-colors uppercase" />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-bold text-slate-700 mb-1">Kapasitas Kursi</label>
+                                        <input name="seats" type="number" required min="1" placeholder="50" defaultValue={editingBus?.seats} className="w-full border rounded-xl p-3 text-slate-900 bg-slate-50 focus:bg-white transition-colors" />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-bold text-slate-700 mb-1">Tujuan</label>
+                                        <select
+                                            name="destinationId"
+                                            required
+                                            defaultValue={editingBus?.destinationId || selectedBusDest || ''}
+                                            className="w-full border rounded-xl p-3 text-slate-900 bg-slate-50 focus:bg-white transition-colors"
+                                        >
+                                            <option value="" disabled>Pilih Tujuan</option>
+                                            {uniqueBusDestinations.map((d: any) => (
+                                                <option key={d.id} value={d.id}>{d.name}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+
+                                    <div className="flex gap-3 pt-4">
+                                        <button type="button" onClick={() => setShowBusModal(false)} className="flex-1 py-3 font-bold text-slate-500 hover:bg-slate-50 rounded-xl">Batal</button>
+                                        <button type="submit" className="flex-1 py-3 font-bold bg-blue-600 text-white rounded-xl hover:bg-blue-700 shadow-lg shadow-blue-600/20">Simpan</button>
+                                    </div>
+                                </form>
                             </div>
                         </div>
                     )}
@@ -815,6 +1088,12 @@ function AdminDashboardContent() {
                                                             <Clock size={12} />
                                                             {new Date(event.startDate).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })} - {new Date(event.endDate).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}
                                                         </p>
+                                                        {event.departureDate && (
+                                                            <p className="text-xs text-blue-600 mt-0.5 font-bold flex items-center gap-2">
+                                                                <Bus size={12} />
+                                                                Berangkat: {new Date(event.departureDate).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}
+                                                            </p>
+                                                        )}
                                                     </div>
                                                 </div>
                                                 <div className="flex items-center gap-2">
@@ -859,7 +1138,8 @@ function AdminDashboardContent() {
                                                         <thead className="bg-slate-50">
                                                             <tr>
                                                                 <th className="px-4 py-3 font-bold text-slate-500">Tujuan</th>
-                                                                <th className="px-4 py-3 font-bold text-slate-500 text-center">Kuota</th>
+                                                                <th className="px-4 py-3 font-bold text-slate-500 text-center">Kuota (Daftar)</th>
+                                                                <th className="px-4 py-3 font-bold text-slate-500 text-center">Kapasitas Bus</th>
                                                                 <th className="px-4 py-3 font-bold text-slate-500 text-center">Terisi</th>
                                                                 <th className="px-4 py-3 font-bold text-slate-500 text-center">Sisa</th>
                                                                 <th className="px-4 py-3 font-bold text-slate-500 text-center">Aksi</th>
@@ -869,7 +1149,20 @@ function AdminDashboardContent() {
                                                             {event.destinations.map((dest: any) => (
                                                                 <tr key={dest.id}>
                                                                     <td className="px-4 py-3 font-medium text-slate-700">{dest.name}</td>
-                                                                    <td className="px-4 py-3 text-center font-bold">{dest.quota}</td>
+                                                                    <td className="px-4 py-3 text-center font-bold text-slate-900">{dest.quota}</td>
+                                                                    <td className="px-4 py-3 text-center">
+                                                                        <div className="flex flex-col items-center justify-center">
+                                                                            <span className={`font-bold ${(dest.busCapacity || 0) < dest.quota ? 'text-red-500' : 'text-green-600'}`}>
+                                                                                {dest.busCapacity || 0} Kursi
+                                                                            </span>
+                                                                            {(dest.busCapacity || 0) < dest.quota && (
+                                                                                <span className="bg-red-100 text-red-600 text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 mt-1">
+                                                                                    <AlertCircle size={10} />
+                                                                                    Kurang {dest.quota - (dest.busCapacity || 0)}
+                                                                                </span>
+                                                                            )}
+                                                                        </div>
+                                                                    </td>
                                                                     <td className="px-4 py-3 text-center font-bold text-slate-700">{dest.used}</td>
                                                                     <td className={`px-4 py-3 text-center font-bold ${dest.remaining > 0 ? 'text-green-600' : 'text-red-500'}`}>{dest.remaining}</td>
                                                                     <td className="px-4 py-3 text-center">
@@ -893,7 +1186,7 @@ function AdminDashboardContent() {
                                                                 </tr>
                                                             ))}
                                                             {event.destinations.length === 0 && (
-                                                                <tr><td colSpan={5} className="p-4 text-center text-slate-400 italic">Belum ada tujuan</td></tr>
+                                                                <tr><td colSpan={6} className="p-4 text-center text-slate-400 italic">Belum ada tujuan</td></tr>
                                                             )}
                                                         </tbody>
                                                     </table>
@@ -923,6 +1216,15 @@ function AdminDashboardContent() {
                                                     <label className="block text-sm font-bold text-slate-700 mb-1">Selesai (Deadline)</label>
                                                     <input name="endDate" type="date" required className="w-full border rounded-xl p-3 text-slate-900" />
                                                 </div>
+                                            </div>
+                                            <div>
+                                                <label className="block text-sm font-bold text-slate-700 mb-1 text-red-600">Batas Pembatalan (Opsional)</label>
+                                                <p className="text-[10px] text-slate-400 mb-1">Lewat tanggal ini, peserta TIDAK BISA membatalkan tiket.</p>
+                                                <input name="cancellationDeadline" type="date" className="w-full border rounded-xl p-3 text-slate-900" />
+                                            </div>
+                                            <div>
+                                                <label className="block text-sm font-bold text-slate-700 mb-1 text-blue-600">Tanggal Keberangkatan</label>
+                                                <input name="departureDate" type="date" className="w-full border rounded-xl p-3 text-slate-900" />
                                             </div>
                                             <div className="flex items-center gap-2">
                                                 <input type="checkbox" name="isActive" id="active" className="w-5 h-5" />
@@ -986,6 +1288,14 @@ function AdminDashboardContent() {
                                                     <label className="block text-sm font-bold text-slate-700 mb-1">Selesai (Deadline)</label>
                                                     <input name="endDate" type="date" required defaultValue={new Date(editingEvent.endDate).toISOString().split('T')[0]} className="w-full border rounded-xl p-3 text-slate-900" />
                                                 </div>
+                                            </div>
+                                            <div>
+                                                <label className="block text-sm font-bold text-slate-700 mb-1 text-red-600">Batas Pembatalan (Opsional)</label>
+                                                <input name="cancellationDeadline" type="date" defaultValue={editingEvent.cancellationDeadline ? new Date(editingEvent.cancellationDeadline).toISOString().split('T')[0] : ''} className="w-full border rounded-xl p-3 text-slate-900" />
+                                            </div>
+                                            <div>
+                                                <label className="block text-sm font-bold text-slate-700 mb-1 text-blue-600">Tanggal Keberangkatan</label>
+                                                <input name="departureDate" type="date" defaultValue={editingEvent.departureDate ? new Date(editingEvent.departureDate).toISOString().split('T')[0] : ''} className="w-full border rounded-xl p-3 text-slate-900" />
                                             </div>
                                             <div className="flex items-center gap-2">
                                                 <input type="checkbox" name="isActive" id="editActive" className="w-5 h-5" defaultChecked={editingEvent.isActive} />
@@ -1095,8 +1405,10 @@ function AdminDashboardContent() {
                             {/* Right Side: Details */}
                             <div className="w-full md:w-1/2 p-8 flex flex-col">
                                 <div className="mb-6">
-                                    <h3 className="text-2xl font-bold text-slate-900">Verifikasi Pendaftar</h3>
-                                    <p className="text-slate-500 text-sm">Periksa data di bawah ini dengan seksama.</p>
+                                    <h3 className="text-2xl font-bold text-slate-900">{activeTab === 'Verification' ? 'Verifikasi Pendaftar' : 'Edit Data Pendaftar'}</h3>
+                                    <p className="text-slate-500 text-sm">
+                                        {activeTab === 'Verification' ? 'Periksa data di bawah ini dengan seksama.' : 'Perbarui data atau status pendaftar.'}
+                                    </p>
                                 </div>
 
                                 <div className="space-y-6 flex-1 overflow-y-auto pr-2">
@@ -1120,49 +1432,126 @@ function AdminDashboardContent() {
 
                                     <div>
                                         <label className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1 block">Detail Perjalanan</label>
-                                        <div className="bg-blue-50 p-4 rounded-xl flex items-center gap-4">
-                                            <div className="bg-blue-100 p-3 rounded-lg text-blue-600">
-                                                <MapPin size={24} />
+
+                                        {activeTab === 'Registrant' ? (
+                                            <div className="bg-blue-50 p-4 rounded-xl space-y-2">
+                                                <div className="flex items-center gap-2 mb-2">
+                                                    <MapPin size={20} className="text-blue-600" />
+                                                    <span className="font-bold text-blue-900">Ubah Tujuan</span>
+                                                </div>
+                                                <select
+                                                    className="w-full p-2 rounded-lg border-blue-200 bg-white text-sm font-bold text-slate-700 focus:ring-2 focus:ring-blue-500 outline-none"
+                                                    value={selectedRegistrant.tujuan}
+                                                    onChange={(e) => handleUpdateDest(e.target.value)}
+                                                    disabled={isUpdating}
+                                                >
+                                                    {destinations.filter(d => d !== 'All').map(dest => (
+                                                        <option key={dest} value={dest}>{dest}</option>
+                                                    ))}
+                                                </select>
                                             </div>
-                                            <div>
-                                                <p className="text-xs text-blue-500 font-bold uppercase">Tujuan Mudik</p>
-                                                <p className="font-bold text-blue-900 text-lg">{selectedRegistrant.tujuan}</p>
+                                        ) : (
+                                            <div className="bg-blue-50 p-4 rounded-xl flex items-center gap-4">
+                                                <div className="bg-blue-100 p-3 rounded-lg text-blue-600">
+                                                    <MapPin size={24} />
+                                                </div>
+                                                <div>
+                                                    <p className="text-xs text-blue-500 font-bold uppercase">Tujuan Mudik</p>
+                                                    <p className="font-bold text-blue-900 text-lg">{selectedRegistrant.tujuan}</p>
+                                                </div>
                                             </div>
-                                        </div>
+                                        )}
+
+                                        {/* Assigned Bus Display */}
+                                        {activeTab === 'Registrant' && selectedRegistrant.status === 'Approved' && (
+                                            <div className="mt-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                                                <div className="flex items-center gap-3 mb-2">
+                                                    <div className="bg-slate-200 p-2 rounded-lg text-slate-600">
+                                                        <Bus size={20} />
+                                                    </div>
+                                                    <div>
+                                                        <p className="text-xs text-slate-500 font-bold uppercase">Armada Bus</p>
+                                                        {selectedRegistrant.bus ? (
+                                                            <div className="flex items-center gap-2">
+                                                                <p className="font-bold text-slate-900">{selectedRegistrant.bus.name}</p>
+                                                                <span className="text-xs font-mono bg-slate-200 px-2 py-0.5 rounded text-slate-600 font-bold">{selectedRegistrant.bus.nopol}</span>
+                                                            </div>
+                                                        ) : (
+                                                            <p className="text-sm font-bold text-amber-600 italic">Belum dapat bus (Menunggu alokasi)</p>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        )}
                                     </div>
 
                                     <div>
-                                        <label className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1 block">Status Saat Ini</label>
-                                        <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-black uppercase tracking-tighter ${selectedRegistrant.status === 'Approved' ? 'bg-green-100 text-green-700' :
-                                            selectedRegistrant.status === 'Pending' ? 'bg-amber-100 text-amber-700' :
-                                                selectedRegistrant.status === 'Rejected' ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-700'
-                                            }`}>
-                                            {selectedRegistrant.status}
-                                        </span>
+                                        <label className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1 block">Status</label>
+                                        {activeTab === 'Registrant' ? (
+                                            <div className="flex gap-2">
+                                                {['Pending', 'Approved', 'Rejected'].map(status => (
+                                                    <button
+                                                        key={status}
+                                                        onClick={() => handleVerify(status as any)}
+                                                        disabled={isUpdating}
+                                                        className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold uppercase transition-all ${selectedRegistrant.status === status
+                                                            ? (status === 'Approved' ? 'bg-green-600 text-white' : status === 'Pending' ? 'bg-amber-500 text-white' : 'bg-red-600 text-white')
+                                                            : 'bg-slate-100 text-slate-400 hover:bg-slate-200'
+                                                            }`}
+                                                    >
+                                                        {status}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        ) : (
+                                            <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-black uppercase tracking-tighter ${selectedRegistrant.status === 'Approved' ? 'bg-green-100 text-green-700' :
+                                                selectedRegistrant.status === 'Pending' ? 'bg-amber-100 text-amber-700' :
+                                                    selectedRegistrant.status === 'Rejected' ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-700'
+                                                }`}>
+                                                {selectedRegistrant.status}
+                                            </span>
+                                        )}
                                     </div>
                                 </div>
 
-                                <div className="mt-8 grid grid-cols-2 gap-4 border-t border-slate-100 pt-6">
-                                    <button
-                                        onClick={() => handleVerify('Rejected')}
-                                        disabled={isUpdating}
-                                        className="py-3 px-4 rounded-xl border border-red-200 text-red-600 font-bold hover:bg-red-50 hover:border-red-300 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
-                                    >
-                                        <X size={18} /> Tolak
-                                    </button>
-                                    <button
-                                        onClick={() => handleVerify('Approved')}
-                                        disabled={isUpdating}
-                                        className="py-3 px-4 rounded-xl bg-green-600 text-white font-bold hover:bg-green-700 transition-all shadow-lg shadow-green-600/20 flex items-center justify-center gap-2 disabled:opacity-50"
-                                    >
-                                        {isUpdating ? (
-                                            <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                                        ) : (
-                                            <>
-                                                <Check size={18} /> Setujui
-                                            </>
-                                        )}
-                                    </button>
+                                <div className="mt-8 border-t border-slate-100 pt-6">
+                                    {activeTab === 'Verification' ? (
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <button
+                                                onClick={() => handleVerify('Rejected')}
+                                                disabled={isUpdating}
+                                                className="py-3 px-4 rounded-xl border border-red-200 text-red-600 font-bold hover:bg-red-50 hover:border-red-300 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+                                            >
+                                                <X size={18} /> Tolak
+                                            </button>
+                                            <button
+                                                onClick={() => handleVerify('Approved')}
+                                                disabled={isUpdating}
+                                                className="py-3 px-4 rounded-xl bg-green-600 text-white font-bold hover:bg-green-700 transition-all shadow-lg shadow-green-600/20 flex items-center justify-center gap-2 disabled:opacity-50"
+                                            >
+                                                {isUpdating ? (
+                                                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                                                ) : (
+                                                    <>
+                                                        <Check size={18} /> Setujui
+                                                    </>
+                                                )}
+                                            </button>
+                                        </div>
+                                    ) : (
+                                        <div className="flex justify-between items-center bg-slate-50 p-4 rounded-xl">
+                                            <p className="text-xs text-slate-400 font-bold w-1/2">
+                                                Tindakan Berbahaya
+                                            </p>
+                                            <button
+                                                onClick={handleDeleteRegistrant}
+                                                disabled={isUpdating}
+                                                className="flex-1 py-2 px-4 rounded-lg bg-red-100 text-red-600 font-bold hover:bg-red-200 transition-all flex items-center justify-center gap-2 text-sm"
+                                            >
+                                                <Trash2 size={16} /> Hapus Data
+                                            </button>
+                                        </div>
+                                    )}
                                 </div>
                             </div>
                         </motion.div>

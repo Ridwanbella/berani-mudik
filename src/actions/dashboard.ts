@@ -2,6 +2,7 @@
 
 import { prisma } from '@/lib/prisma';
 import { supabaseAdmin } from '@/lib/supabase-admin';
+import { assignBusToRegistrant } from './bus';
 
 export async function getDashboardStats() {
     try {
@@ -205,6 +206,7 @@ export async function getRegistrants(
         const fetchArgs: any = {
             where: whereCondition,
             orderBy: { createdAt: 'desc' },
+            include: { bus: true }
         };
 
         if (limit !== -1) {
@@ -280,11 +282,36 @@ export async function getRegistrants(
     }
 }
 
-export async function updateRegistrantStatus(id: string, status: 'Approved' | 'Rejected') {
+export async function updateRegistrantStatus(id: string, status: 'Approved' | 'Rejected' | 'Pending') {
     try {
+        const registrant = await prisma.registrant.findUnique({ where: { id } });
+
+        if (!registrant) {
+            return { success: false, error: 'Registrant not found' };
+        }
+
+        let updateData: any = { status };
+
+        // Auto-assign bus if Approved and no bus assigned (or even if reassigned, but let's stick to simple first)
+        // Only assign if currently not assigned or if we want to ensure valid bus
+        if (status === 'Approved') {
+            // Find destination ID based on string name (Logic limitation: Text mismatch risk)
+            // Ideally registrant should have destinationId. 
+            // For now, look up Destination by name
+            if (process.env.NODE_ENV === 'development') {
+                // Trigger bus assignment logic
+                if (registrant) await assignBusToRegistrant(id, registrant.tujuan);
+            } else {
+                if (registrant) await assignBusToRegistrant(id, registrant.tujuan);
+            }
+        } else if (status === 'Pending' || status === 'Rejected') {
+            // Remove bus assignment if rolled back
+            updateData.busId = null;
+        }
+
         await prisma.registrant.update({
             where: { id },
-            data: { status },
+            data: updateData,
         });
 
         // In a real app, you might want to send an email/WA notification here
@@ -292,6 +319,32 @@ export async function updateRegistrantStatus(id: string, status: 'Approved' | 'R
         return { success: true };
     } catch (error) {
         console.error("Update Status Error:", error);
+
         return { success: false, error: 'Failed to update status' };
+    }
+}
+
+export async function deleteRegistrant(id: string) {
+    try {
+        await prisma.registrant.delete({
+            where: { id },
+        });
+        return { success: true };
+    } catch (error) {
+        console.error("Delete Registrant Error:", error);
+        return { success: false, error: 'Failed to delete registrant' };
+    }
+}
+
+export async function updateRegistrantDestination(id: string, destination: string) {
+    try {
+        await prisma.registrant.update({
+            where: { id },
+            data: { tujuan: destination },
+        });
+        return { success: true };
+    } catch (error) {
+        console.error("Update Destination Error:", error);
+        return { success: false, error: 'Failed to update destination' };
     }
 }

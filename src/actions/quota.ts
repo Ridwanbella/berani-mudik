@@ -9,6 +9,8 @@ const eventSchema = z.object({
     name: z.string().min(3),
     startDate: z.string().transform(str => new Date(str)),
     endDate: z.string().transform(str => new Date(str)),
+    cancellationDeadline: z.string().optional().transform(str => str ? new Date(str) : null),
+    departureDate: z.string().optional().transform(str => str ? new Date(str) : null),
     isActive: z.boolean().optional(),
 });
 
@@ -24,6 +26,8 @@ export async function createEvent(prevState: any, formData: FormData) {
             name: formData.get('name'),
             startDate: formData.get('startDate'),
             endDate: formData.get('endDate'),
+            cancellationDeadline: formData.get('cancellationDeadline'),
+            departureDate: formData.get('departureDate'),
             isActive: formData.get('isActive') === 'on'
         };
 
@@ -114,7 +118,11 @@ export async function getEventsAdmin() {
     try {
         const events = await prisma.event.findMany({
             include: {
-                destinations: true,
+                destinations: {
+                    include: {
+                        buses: true
+                    }
+                },
                 _count: {
                     select: { registrants: true }
                 }
@@ -143,10 +151,14 @@ export async function getEventsAdmin() {
             const destinationsWithUsage = event.destinations.map((dest: any) => {
                 const found = usage.find(u => u.tujuan === dest.name);
                 const used = (found?._count as any)?._all || 0;
+                // Calculate bus capacity (Real Capacity)
+                const busCapacity = dest.buses?.reduce((sum: number, bus: any) => sum + bus.seats, 0) || 0;
+
                 return {
                     ...dest,
                     used,
-                    remaining: dest.quota - used
+                    remaining: dest.quota - used,
+                    busCapacity
                 };
             });
 

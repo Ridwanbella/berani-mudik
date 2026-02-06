@@ -14,6 +14,8 @@ model Event {
   name         String
   startDate    DateTime
   endDate      DateTime
+  departureDate DateTime?
+  cancellationDeadline DateTime?
   isActive     Boolean       @default(false)
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
@@ -30,6 +32,19 @@ model Destination {
   event     Event    @relation(fields: [eventId], references: [id])
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  buses     Bus[]
+}
+
+model Bus {
+  id            Int         @id @default(autoincrement())
+  name          String
+  nopol         String      @unique
+  seats         Int
+  destinationId Int
+  destination   Destination @relation(fields: [destinationId], references: [id])
+  registrants   Registrant[]
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
 }
 
 model AppConfig {
@@ -43,11 +58,14 @@ model Registrant {
   nik       String
   eventId   Int      @default(1) // Temporary default for migration, needs careful handling
   event     Event    @relation(fields: [eventId], references: [id])
+  bookingCode String? // Group Booking Code
   nama      String
   phone     String
   email     String?
   asal      String?
   tujuan    String
+  busId     Int?
+  bus       Bus?     @relation(fields: [busId], references: [id])
   kategori  String
   status    String   @default("Pending") // Pending, Approved, Rejected, Reserved, Cancelled
   createdAt DateTime @default(now())
