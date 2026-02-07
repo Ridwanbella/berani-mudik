@@ -2,36 +2,93 @@
 
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
-import { supabase } from '@/lib/supabase';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { revalidatePath } from 'next/cache';
 
 const registerSchema = z.object({
     nik: z.string().length(16, "NIK harus 16 digit"),
-    nama: z.string().min(3, "Nama terlalu pendek"),
-    phone: z.string().min(10, "Nomor HP tidak valid"),
-    tujuan: z.string().min(1, "Pilih tujuan"),
-    kategori: z.string().min(1, "Pilih kategori"),
-    syaratOk: z.boolean().refine(val => val === true, { message: "Anda harus menyetujui syarat & ketentuan" }),
+    nama: z.string().min(3, "Nama sesuai KTP"),
+    tempat_lahir: z.string().min(3, "Tempat lahir wajib diisi"),
+    tanggal_lahir: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Tanggal lahir tidak valid"),
+    phone: z.string().min(10, "Nomor WhatsApp aktif"),
+    tujuan: z.string().min(1, "Pilih tujuan mudik"),
+    alamat_saat_ini: z.string().min(10, "Alamat domisili min. 10 karakter"),
+    syaratOk: z.boolean().refine(val => val === true, { message: "Wajib menyetujui syarat & ketentuan" }),
 });
 
+export async function checkNikAvailability(nik: string, eventId?: number) {
+    if (!nik || nik.length !== 16) return { available: false, message: "NIK tidak valid" };
+
+    try {
+        let activeEventId = eventId;
+        if (!activeEventId) {
+            const event = await prisma.event.findFirst({ where: { isActive: true } });
+            if (!event) return { available: false, message: "Tidak ada event aktif" };
+            activeEventId = event.id;
+        }
+
+        const existing = await prisma.registrant.findFirst({
+            where: {
+                nik: nik,
+                eventId: activeEventId
+            },
+            select: {
+                nama: true,
+                hubungan: true
+            } as any
+        }) as any;
+
+        if (existing) {
+            const hubungan = existing.hubungan as string;
+
+            // Determine the role description with specific relationship
+            let roleDescription = '';
+            if (hubungan === 'Kepala Keluarga') {
+                roleDescription = 'Pendaftar Utama';
+            } else {
+                roleDescription = `Anggota Keluarga (${hubungan})`;
+            }
+
+            return {
+                available: false,
+                message: `NIK sudah terdaftar sebagai ${roleDescription}`
+            };
+        }
+
+        return {
+            available: true,
+            message: "NIK tersedia"
+        };
+    } catch (e) {
+        return { available: false, message: "Gagal mengecek NIK" };
+    }
+}
+
 export async function submitRegistration(prevState: any, formData: FormData) {
+    // 🛡️ SECURITY: Honeypot check (Bots often fill every field)
+    const hp = formData.get('_hp');
+    if (hp) {
+        console.warn("Security: Honeypot triggered");
+        return { success: false, message: "Akses ditolak." };
+    }
+
     const rawData = {
-        nik: formData.get('nik'),
-        nama: formData.get('nama'),
-        phone: formData.get('phone'),
-        tujuan: formData.get('tujuan'),
-        kategori: formData.get('kategori'),
+        nik: formData.get('nik')?.toString().trim(),
+        nama: formData.get('nama')?.toString().trim(),
+        tempat_lahir: formData.get('tempat_lahir')?.toString().trim(),
+        tanggal_lahir: formData.get('tanggal_lahir')?.toString().trim(),
+        phone: formData.get('phone')?.toString().trim(),
+        tujuan: formData.get('tujuan')?.toString().trim(),
+        alamat_saat_ini: formData.get('alamat_saat_ini')?.toString().trim(),
         eventId: formData.get('eventId'),
         syaratOk: formData.get('syaratOk') === 'on',
-        passengersJSON: formData.get('passengers'), // JSON string of additional passengers
+        passengersJSON: formData.get('passengers'),
     };
 
     const ktpFile = formData.get('ktpFile') as File | null;
 
-    // Base validation for the main registrant/contact
+    // 1. Schema Validation
     const validation = registerSchema.safeParse(rawData);
-
     if (!validation.success) {
         return {
             success: false,
@@ -40,77 +97,61 @@ export async function submitRegistration(prevState: any, formData: FormData) {
         };
     }
 
-    const { nik, nama, phone, tujuan, kategori } = validation.data;
+    const { nik, nama, tempat_lahir, tanggal_lahir, phone, tujuan, alamat_saat_ini } = validation.data;
     const eventIdInput = rawData.eventId ? parseInt(rawData.eventId.toString()) : null;
 
-    // Parse additional passengers
+    // 2. Parse Additional Passengers
     let additionalPassengers: any[] = [];
     try {
         if (rawData.passengersJSON) {
             additionalPassengers = JSON.parse(rawData.passengersJSON.toString());
         }
     } catch (e) {
-        console.error("Failed to parse passengers JSON", e);
-        return { success: false, message: "Data penumpang tidak valid." };
+        return { success: false, message: "Struktur data keluarga tidak valid." };
     }
 
-    // Combine all passengers (Main + Additional)
+    // 3. Combine & Internal Duplication Check
     const allPassengers = [
-        { nik, nama, kategori, isMain: true },
-        ...additionalPassengers
+        { nik, nama, isMain: true, hubungan: "Kepala Keluarga" },
+        ...additionalPassengers.map(p => ({ ...p, isMain: false }))
     ];
 
-    // Validate unique NIKs within the group
     const niks = allPassengers.map(p => p.nik);
     if (new Set(niks).size !== niks.length) {
-        return { success: false, message: "Terdapat NIK ganda dalam form pendaftaran." };
+        return { success: false, message: "Terdapat NIK ganda dalam satu pendaftaran." };
     }
 
     try {
-        // 1. Determine Active Event
-        let activeEvent;
-        if (eventIdInput) {
-            activeEvent = await prisma.event.findUnique({
-                where: { id: eventIdInput },
-                include: { destinations: true }
-            });
-        } else {
-            activeEvent = await prisma.event.findFirst({
-                where: { isActive: true },
-                include: { destinations: true }
-            });
-        }
+        // 4. Determine Active Event
+        let activeEvent = await prisma.event.findFirst({
+            where: eventIdInput ? { id: eventIdInput } : { isActive: true },
+            include: { destinations: true }
+        });
 
         if (!activeEvent || !activeEvent.isActive) {
-            return {
-                success: false,
-                message: "Pendaftaran untuk event ini belum dibuka atau sudah ditutup.",
-            };
+            return { success: false, message: "Pendaftaran saat ini sedang ditutup." };
         }
 
-        // 2. Check Duplicate Registration (NIK + EventId) in DB
-        // We check ALL NIKs in the group
+        // 5. Global Database Duplicate Check (Strict)
         const existingRegistrants = await prisma.registrant.findMany({
             where: {
                 eventId: activeEvent.id,
                 nik: { in: niks }
-            }
+            },
+            select: { nik: true, nama: true }
         });
 
         if (existingRegistrants.length > 0) {
-            const registeredNames = existingRegistrants.map(r => r.nama).join(', ');
+            const names = existingRegistrants.map(r => r.nama).join(', ');
             return {
                 success: false,
-                message: `NIK berikut sudah terdaftar: ${registeredNames}. Mohon periksa kembali.`,
+                message: `NIK pendaftar (${names}) sudah terdaftar di sistem.`,
             };
         }
 
-        // 3. Check Quota & Determine Status
+        // 6. Check Quota
         const destination = activeEvent.destinations.find(d => d.name === tujuan);
-
-        let initialStatus = 'Pending';
         let availableQuota = 0;
-
         if (destination) {
             const currentUsage = await prisma.registrant.count({
                 where: {
@@ -122,88 +163,86 @@ export async function submitRegistration(prevState: any, formData: FormData) {
             availableQuota = destination.quota - currentUsage;
         }
 
-        // 4. Handle File Upload (Main Registrant Only for now? Or per person?)
-        // Requirement says "Data Pemesan" uploads KTP. 
-        // We will stick to Main Registrant's KTP for now or just one KTP for the group logic?
-        // User request: "airport registration". Usually each pax has ID.
-        // But for simplicity in this MVP iteration and based on current UI having only 1 KTP upload:
-        // We will treat the KTP as the "Representative's KTP" or just fail if we need per-pax KTP.
-        // Current UI has 1 KTP field. We'll use it for the Main Registrant.
-        // Additional passengers usually need KTP too for Mudik.
-        // But let's assume valid NIK is enough for now, or we need to update UI to upload file per passenger.
-        // For "Group Registration", typically we need ID for everyone.
-        // However, to save time/complexity, I will use the main KTP for the first person, and others null?
-        // Or better: The prompt didn't strictly say upload 5 KTPs.
-        // I will just save the main KTP to the main registrant. Others get null (or we can share it, but that's weird).
-
+        // 7. Handle File Upload (Main Only)
         let ktpUrl = null;
         if (ktpFile && ktpFile.size > 0) {
-            const fileExt = ktpFile.name.split('.').pop();
-            const fileName = `${nik}-${Date.now()}.${fileExt}`;
-            const { data: uploadData, error: uploadError } = await supabaseAdmin.storage
+            // Strict MIME Type check for security (Malware prevention)
+            const allowedTypes = ['image/jpeg', 'image/png', 'application/pdf'];
+            if (!allowedTypes.includes(ktpFile.type)) {
+                return { success: false, message: "Tipe file tidak diizinkan. Gunakan JPG, PNG, atau PDF." };
+            }
+
+            // Size limit check (max 5MB)
+            if (ktpFile.size > 5 * 1024 * 1024) {
+                return { success: false, message: "Ukuran file terlalu besar. Maksimal 5MB." };
+            }
+
+            const fileExt = ktpFile.type === 'application/pdf' ? 'pdf' : (ktpFile.type.split('/')[1] === 'jpeg' ? 'jpg' : ktpFile.type.split('/')[1]);
+            // Generate unguessable filename to prevent enumeration
+            const fileName = `ktp_${nik}_${activeEvent.id}_${Math.random().toString(36).substring(7)}.${fileExt}`;
+
+            const { error: uploadError } = await supabaseAdmin.storage
                 .from('documents')
                 .upload(`ktp/${fileName}`, ktpFile, {
                     contentType: ktpFile.type,
                     upsert: false
                 });
-            if (!uploadError) ktpUrl = `ktp/${fileName}`;
+
+            if (uploadError) {
+                console.error("Upload Error:", uploadError);
+                return { success: false, message: "Gagal mengunggah file KTP. Silakan coba lagi." };
+            }
+
+            ktpUrl = `ktp/${fileName}`;
         }
 
-        // 5. Generate Booking Code
-        const bookingCode = `MUDIK-${Math.random().toString(36).substring(2, 7).toUpperCase()}`;
+        // 8. Execute Database Transaction
+        const randomDigits = Math.floor(1000 + Math.random() * 9000);
+        const bookingCode = `BM26-${randomDigits}`;
 
-        // 6. Transaction Create
         await prisma.$transaction(async (tx) => {
             let usedQuotaCounter = 0;
+            let primaryRegistrantId: string | undefined = undefined;
 
-            for (const pax of allPassengers) {
-                // Determine individual status based on remaining quota
-                // "First come first serve" within the group
-                let paxStatus = 'Pending';
+            const sortedPassengers = [...allPassengers].sort((a, b) => (a.isMain ? -1 : 1));
 
-                // If we have quota left, assign Pending (meaning "Reserved Quota").
-                // If no quota, assign Reserved (Waiting List).
-                if (availableQuota > usedQuotaCounter) {
-                    paxStatus = 'Pending';
-                    usedQuotaCounter++;
-                } else {
-                    paxStatus = 'Reserved';
+            for (const pax of sortedPassengers) {
+                let status = (availableQuota > usedQuotaCounter) ? 'Pending' : 'Reserved';
+                if (status === 'Pending') usedQuotaCounter++;
+
+                const data: any = {
+                    nik: pax.nik,
+                    nama: pax.nama,
+                    phone: phone,
+                    tujuan: tujuan,
+                    eventId: activeEvent!.id, // Non-null because of check above
+                    bookingCode: bookingCode,
+                    status: status,
+                    alamat_saat_ini: alamat_saat_ini,
+                    hubungan: pax.hubungan || "Kerabat",
+                    parentId: pax.isMain ? null : primaryRegistrantId
+                };
+
+                if (pax.isMain) {
+                    data.ktpUrl = ktpUrl;
+                    data.tempat_lahir = tempat_lahir;
+                    data.tanggal_lahir = new Date(tanggal_lahir);
                 }
 
-                await tx.registrant.create({
-                    data: {
-                        nik: pax.nik,
-                        nama: pax.nama,
-                        phone: phone, // All share the contact phone
-                        email: null,
-                        tujuan: tujuan,
-                        kategori: pax.kategori,
-                        eventId: activeEvent.id,
-                        bookingCode: bookingCode,
-                        ktpUrl: pax.isMain ? ktpUrl : null, // Only main pax has the uploaded KTP
-                        status: paxStatus
-                    }
-                });
+                const created = await tx.registrant.create({ data });
+                if (pax.isMain) primaryRegistrantId = created.id;
             }
         });
 
         revalidatePath('/admin');
-
         return {
             success: true,
             message: "Pendaftaran berhasil!",
-            data: {
-                bookingCode: bookingCode,
-                passengerCount: allPassengers.length,
-                status: availableQuota >= allPassengers.length ? 'Pending' : 'Mixed' // Simple hint
-            }
+            data: { bookingCode, passengerCount: allPassengers.length }
         };
 
     } catch (error) {
-        console.error("Registration Error:", error);
-        return {
-            success: false,
-            message: "Terjadi kesalahan sistem. Silakan coba lagi nanti.",
-        };
+        console.error("Submit Error:", error);
+        return { success: false, message: "Gagal memproses pendaftaran. Silakan coba lagi." };
     }
 }

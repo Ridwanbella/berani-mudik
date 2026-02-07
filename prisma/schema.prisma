@@ -66,11 +66,15 @@ model Registrant {
   tujuan    String
   busId     Int?
   bus       Bus?     @relation(fields: [busId], references: [id])
-  kategori  String
   status    String   @default("Pending") // Pending, Approved, Rejected, Reserved, Cancelled
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  ktpUrl    String?
-
+  ktpUrl          String?
+  alamat_saat_ini String?
+  tempat_lahir    String?
+  tanggal_lahir   DateTime?
+  hubungan        String?  @default("Kepala Keluarga") // Hubungan dengan pendaftar utama
+  parentId        String?  // ID pendaftar utama jika ini adalah anggota keluarga
+  
   @@unique([nik, eventId])
 }

@@ -3,6 +3,7 @@
 import { prisma } from '@/lib/prisma';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { assignBusToRegistrant } from './bus';
+import { revalidatePath } from 'next/cache';
 
 export async function getDashboardStats() {
     try {
@@ -15,26 +16,16 @@ export async function getDashboardStats() {
 
         const destinationStats = await prisma.registrant.groupBy({
             by: ['tujuan'],
-            _count: {
-                tujuan: true,
-            },
-            orderBy: {
-                _count: {
-                    tujuan: 'desc',
-                },
-            },
+            _count: { tujuan: true },
+            orderBy: { _count: { tujuan: 'desc' } },
             take: 6,
         });
 
         const recentRegistrants = await prisma.registrant.findMany({
             take: 10,
-            orderBy: {
-                createdAt: 'desc',
-            },
+            orderBy: { createdAt: 'desc' },
         });
 
-        // Calculate Monthly Trends (Client-side aggregation for simplicity/compatibility)
-        // In a very large app, use raw SQL: SELECT DATE_TRUNC('month', "createdAt") ...
         const allRegistrants = await prisma.registrant.findMany({
             select: { createdAt: true }
         });
@@ -47,34 +38,17 @@ export async function getDashboardStats() {
             monthlyData[monthIndex].value += 1;
         });
 
-        console.log('[Dashboard Stats] Total:', total);
-        console.log('[Dashboard Stats] Verified:', verified);
-        // console.log('[Dashboard Stats] Monthly:', monthlyData);
-
         return {
-            stats: {
-                total,
-                verified,
-                pending,
-                rejected,
-            },
-            // Existing Pie/Bar Data (Destination)
-            // Existing Pie/Bar Data (Destination)
-            chartData: destinationStats.map((item: { tujuan: string; _count: { tujuan: number } }) => {
-                const totalQuota = 150; // Mock quota per destination (adjusted for demo)
-                const used = item._count.tujuan;
-                return {
-                    name: item.tujuan,
-                    value: used, // For Pie Chart compatibility
-                    used: used,
-                    available: Math.max(0, totalQuota - used)
-                };
-            }),
-            // New Monthly Trend Data
+            stats: { total, verified, pending, rejected },
+            chartData: destinationStats.map((item: any) => ({
+                name: item.tujuan,
+                value: item._count.tujuan,
+                used: item._count.tujuan,
+                available: Math.max(0, 150 - item._count.tujuan)
+            })),
             monthlyData,
             recentRegistrants,
         };
-
     } catch (error) {
         console.error("Dashboard Stats Error:", error);
         return null;
@@ -84,21 +58,14 @@ export async function getDashboardStats() {
 export async function getTrafficStats(params: { type: 'yearly' | 'monthly' | 'daily'; year?: number; month?: number }) {
     try {
         const { type, year, month } = params;
+        const all = await prisma.registrant.findMany({ select: { createdAt: true } });
 
-        // Fetch needed data (optimizable with raw queries for large datasets)
         if (type === 'yearly') {
-            const registrants = await prisma.registrant.findMany({
-                select: { createdAt: true }
-            });
-
-            // Group by Year
             const yearlyMap = new Map<string, number>();
-            registrants.forEach((reg: { createdAt: Date }) => {
+            all.forEach((reg: any) => {
                 const y = new Date(reg.createdAt).getFullYear().toString();
                 yearlyMap.set(y, (yearlyMap.get(y) || 0) + 1);
             });
-
-            // Convert to array and sort
             return Array.from(yearlyMap.entries())
                 .map(([name, value]) => ({ name, value }))
                 .sort((a, b) => a.name.localeCompare(b.name));
@@ -106,66 +73,28 @@ export async function getTrafficStats(params: { type: 'yearly' | 'monthly' | 'da
 
         if (type === 'monthly') {
             const targetYear = year || new Date().getFullYear();
-            // Fetch for specific year
-            const startOfYear = new Date(targetYear, 0, 1);
-            const endOfYear = new Date(targetYear + 1, 0, 0);
-
-            const registrants = await prisma.registrant.findMany({
-                where: {
-                    createdAt: {
-                        gte: startOfYear,
-                        lte: endOfYear
-                    }
-                },
-                select: { createdAt: true }
-            });
-
             const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-            const monthlyData = months.map(month => ({ name: month, value: 0 }));
-
-            registrants.forEach((reg: { createdAt: Date }) => {
-                const mIndex = new Date(reg.createdAt).getMonth();
-                monthlyData[mIndex].value += 1;
-            });
-
+            const monthlyData = months.map(m => ({ name: m, value: 0 }));
+            all.filter(r => new Date(r.createdAt).getFullYear() === targetYear)
+                .forEach(r => monthlyData[new Date(r.createdAt).getMonth()].value++);
             return monthlyData;
         }
 
         if (type === 'daily') {
             const targetYear = year || new Date().getFullYear();
             const targetMonth = month !== undefined ? month : new Date().getMonth();
-
-            const startOfMonth = new Date(targetYear, targetMonth, 1);
             const endOfMonth = new Date(targetYear, targetMonth + 1, 0);
-
-            const registrants = await prisma.registrant.findMany({
-                where: {
-                    createdAt: {
-                        gte: startOfMonth,
-                        lte: endOfMonth
-                    }
-                },
-                select: { createdAt: true }
-            });
-
             const daysInMonth = endOfMonth.getDate();
-            const dailyData = Array.from({ length: daysInMonth }, (_, i) => ({
-                name: (i + 1).toString(),
-                value: 0
-            }));
+            const dailyData = Array.from({ length: daysInMonth }, (_, i) => ({ name: (i + 1).toString(), value: 0 }));
 
-            registrants.forEach((reg: { createdAt: Date }) => {
-                const dIndex = new Date(reg.createdAt).getDate() - 1; // 1-based to 0-based
-                if (dailyData[dIndex]) {
-                    dailyData[dIndex].value += 1;
-                }
-            });
+            all.filter(r => {
+                const d = new Date(r.createdAt);
+                return d.getFullYear() === targetYear && d.getMonth() === targetMonth;
+            }).forEach(r => dailyData[new Date(r.createdAt).getDate() - 1].value++);
 
             return dailyData;
         }
-
         return [];
-
     } catch (error) {
         console.error("Traffic Stats Error:", error);
         return [];
@@ -182,7 +111,6 @@ export async function getRegistrants(
 ) {
     try {
         const skip = (page - 1) * limit;
-
         const whereCondition: any = {};
 
         if (query) {
@@ -194,15 +122,9 @@ export async function getRegistrants(
             ];
         }
 
-        if (status && status !== 'All') {
-            whereCondition.status = status;
-        }
+        if (status && status !== 'All') whereCondition.status = status;
+        if (tujuan && tujuan !== 'All') whereCondition.tujuan = tujuan;
 
-        if (tujuan && tujuan !== 'All') {
-            whereCondition.tujuan = tujuan;
-        }
-
-        // If limit is -1, fetch all matching records (for export)
         const fetchArgs: any = {
             where: whereCondition,
             orderBy: { createdAt: 'desc' },
@@ -219,44 +141,27 @@ export async function getRegistrants(
             prisma.registrant.count({ where: whereCondition })
         ]);
 
-        // Skip signed URL generation for exports (much faster)
         if (skipSignedUrls) {
-            return {
-                registrants,
-                total,
-                totalPages: limit === -1 ? 1 : Math.ceil(total / limit),
-                currentPage: page
-            };
+            return { registrants, total, totalPages: limit === -1 ? 1 : Math.ceil(total / limit), currentPage: page };
         }
 
-        // Batch Signed URL Generation (much faster than sequential)
-        // Collect all KTP paths that need signing
         const pathsToSign: { index: number; path: string }[] = [];
         registrants.forEach((reg, index) => {
-            if (reg.ktpUrl && reg.ktpUrl.includes('/documents/')) {
-                const parts = reg.ktpUrl.split('/documents/');
-                if (parts.length > 1) {
-                    pathsToSign.push({ index, path: parts[1] });
-                }
+            if (reg.ktpUrl && !reg.ktpUrl.startsWith('http')) {
+                pathsToSign.push({ index, path: reg.ktpUrl });
             }
         });
 
-        // Generate all signed URLs in a single batch request
         let signedUrlsMap = new Map<number, string>();
         if (pathsToSign.length > 0) {
             try {
-                const { data, error } = await supabaseAdmin.storage
+                const { data } = await supabaseAdmin.storage
                     .from('documents')
-                    .createSignedUrls(
-                        pathsToSign.map(p => p.path),
-                        3600 // 1 hour validity
-                    );
+                    .createSignedUrls(pathsToSign.map(p => p.path), 3600);
 
-                if (data && !error) {
+                if (data) {
                     data.forEach((item, i) => {
-                        if (item.signedUrl) {
-                            signedUrlsMap.set(pathsToSign[i].index, item.signedUrl);
-                        }
+                        if (item.signedUrl) signedUrlsMap.set(pathsToSign[i].index, item.signedUrl);
                     });
                 }
             } catch (e) {
@@ -264,14 +169,13 @@ export async function getRegistrants(
             }
         }
 
-        // Apply signed URLs to registrants
-        const registrantsWithSignedUrls = registrants.map((reg, index) => ({
+        const registrantsWithUrls = registrants.map((reg, index) => ({
             ...reg,
             ktpUrl: signedUrlsMap.get(index) || reg.ktpUrl
         }));
 
         return {
-            registrants: registrantsWithSignedUrls,
+            registrants: registrantsWithUrls,
             total,
             totalPages: limit === -1 ? 1 : Math.ceil(total / limit),
             currentPage: page
@@ -285,66 +189,97 @@ export async function getRegistrants(
 export async function updateRegistrantStatus(id: string, status: 'Approved' | 'Rejected' | 'Pending') {
     try {
         const registrant = await prisma.registrant.findUnique({ where: { id } });
-
-        if (!registrant) {
-            return { success: false, error: 'Registrant not found' };
-        }
+        if (!registrant) return { success: false, error: 'Registrant not found' };
 
         let updateData: any = { status };
-
-        // Auto-assign bus if Approved and no bus assigned (or even if reassigned, but let's stick to simple first)
-        // Only assign if currently not assigned or if we want to ensure valid bus
         if (status === 'Approved') {
-            // Find destination ID based on string name (Logic limitation: Text mismatch risk)
-            // Ideally registrant should have destinationId. 
-            // For now, look up Destination by name
-            if (process.env.NODE_ENV === 'development') {
-                // Trigger bus assignment logic
-                if (registrant) await assignBusToRegistrant(id, registrant.tujuan);
-            } else {
-                if (registrant) await assignBusToRegistrant(id, registrant.tujuan);
-            }
+            await assignBusToRegistrant(id, registrant.tujuan);
         } else if (status === 'Pending' || status === 'Rejected') {
-            // Remove bus assignment if rolled back
             updateData.busId = null;
         }
 
-        await prisma.registrant.update({
-            where: { id },
-            data: updateData,
-        });
-
-        // In a real app, you might want to send an email/WA notification here
-
+        await prisma.registrant.update({ where: { id }, data: updateData });
         return { success: true };
     } catch (error) {
-        console.error("Update Status Error:", error);
-
         return { success: false, error: 'Failed to update status' };
     }
 }
 
 export async function deleteRegistrant(id: string) {
     try {
-        await prisma.registrant.delete({
-            where: { id },
-        });
+        await prisma.registrant.delete({ where: { id } });
+        revalidatePath('/admin');
         return { success: true };
     } catch (error) {
-        console.error("Delete Registrant Error:", error);
         return { success: false, error: 'Failed to delete registrant' };
     }
 }
 
-export async function updateRegistrantDestination(id: string, destination: string) {
+export async function createRegistrantAdmin(formData: FormData) {
     try {
-        await prisma.registrant.update({
-            where: { id },
-            data: { tujuan: destination },
+        const nama = formData.get('nama') as string;
+        const nik = formData.get('nik') as string;
+        const phone = formData.get('phone') as string;
+        const tujuan = formData.get('tujuan') as string;
+        const alamat_saat_ini = formData.get('alamat_saat_ini') as string;
+        const hubungan = formData.get('hubungan') as string;
+        const tempat_lahir = formData.get('tempat_lahir') as string;
+        const tanggal_lahir_str = formData.get('tanggal_lahir') as string;
+
+        const registrant = await prisma.registrant.create({
+            data: {
+                nama,
+                nik,
+                phone,
+                tujuan,
+                alamat_saat_ini,
+                hubungan,
+                tempat_lahir,
+                tanggal_lahir: tanggal_lahir_str ? new Date(tanggal_lahir_str) : null,
+                status: 'Pending',
+                eventId: 1,
+            }
         });
-        return { success: true };
+
+        revalidatePath('/admin');
+        return { success: true, registrant };
     } catch (error) {
-        console.error("Update Destination Error:", error);
-        return { success: false, error: 'Failed to update destination' };
+        console.error("Create Registrant Admin Error:", error);
+        return { success: false, message: 'Gagal membuat data pemudik. Pastikan NIK belum terdaftar.' };
+    }
+}
+
+export async function updateRegistrantAdmin(id: string, formData: FormData) {
+    try {
+        const nama = formData.get('nama') as string;
+        const nik = formData.get('nik') as string;
+        const phone = formData.get('phone') as string;
+        const tujuan = formData.get('tujuan') as string;
+        const status = formData.get('status') as string;
+        const alamat_saat_ini = formData.get('alamat_saat_ini') as string;
+        const hubungan = formData.get('hubungan') as string;
+        const tempat_lahir = formData.get('tempat_lahir') as string;
+        const tanggal_lahir_str = formData.get('tanggal_lahir') as string;
+
+        const registrant = await prisma.registrant.update({
+            where: { id },
+            data: {
+                nama,
+                nik,
+                phone,
+                tujuan,
+                status,
+                alamat_saat_ini,
+                hubungan,
+                tempat_lahir,
+                tanggal_lahir: tanggal_lahir_str ? new Date(tanggal_lahir_str) : null,
+            }
+        });
+
+        revalidatePath('/admin');
+        return { success: true, registrant };
+    } catch (error) {
+        console.error("Update Registrant Admin Error:", error);
+        return { success: false, message: 'Gagal memperbarui data pemudik.' };
     }
 }
