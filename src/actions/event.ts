@@ -14,7 +14,22 @@ export async function getActiveEvent() {
                 }
             }
         });
-        return event;
+
+        if (!event) return null;
+
+        // Populate 'used' count for each destination dynamically
+        const destinationsWithUsage = await Promise.all(event.destinations.map(async (dest) => {
+            const used = await prisma.registrant.count({
+                where: {
+                    eventId: event.id,
+                    tujuan: dest.name,
+                    status: { in: ['Approved', 'Pending'] }
+                }
+            });
+            return { ...dest, used };
+        }));
+
+        return { ...event, destinations: destinationsWithUsage };
     } catch (error) {
         console.error("Error fetching active event:", error);
         return null;

@@ -191,9 +191,9 @@ export default function CheckStatusPage() {
                                                             <p className="font-bold text-slate-800 text-sm">{member.nama}</p>
                                                             <p className="text-xs text-slate-500">NIK: {member.nik}</p>
                                                             <span className={`text-xs font-bold px-2 py-1 rounded-md mt-1 inline-block ${member.status === 'Approved' ? 'bg-green-100 text-green-600' :
-                                                                    member.status === 'Rejected' ? 'bg-red-100 text-red-600' :
-                                                                        member.status === 'Reserved' ? 'bg-purple-100 text-purple-600' :
-                                                                            'bg-amber-100 text-amber-600'
+                                                                member.status === 'Rejected' ? 'bg-red-100 text-red-600' :
+                                                                    member.status === 'Reserved' ? 'bg-purple-100 text-purple-600' :
+                                                                        'bg-amber-100 text-amber-600'
                                                                 }`}>
                                                                 {member.status}
                                                             </span>
