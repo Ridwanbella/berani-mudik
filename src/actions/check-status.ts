@@ -5,14 +5,12 @@ import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 
 const checkStatusSchema = z.object({
-    nik: z.string().length(16, "NIK harus 16 digit"),
-    phone: z.string().min(10, "Nomor HP tidak valid"),
+    bookingCode: z.string().min(3, "Kode Booking tidak valid"),
 });
 
 export async function checkStatus(prevState: any, formData: FormData) {
     const rawData = {
-        nik: formData.get('nik') as string,
-        phone: formData.get('phone') as string,
+        bookingCode: formData.get('kode_booking') as string,
     };
 
     const validation = checkStatusSchema.safeParse(rawData);
@@ -24,47 +22,44 @@ export async function checkStatus(prevState: any, formData: FormData) {
         };
     }
 
-    const { nik, phone } = validation.data;
+    const { bookingCode } = validation.data;
 
     try {
-        // Find latest registration
+        // Find the registration (assuming the first one is the main registrant or just using finding any to key off)
+        // Using findFirst to get one representative and then get all under that code
         const registrant = await prisma.registrant.findFirst({
             where: {
-                nik: nik,
-                phone: phone,
+                bookingCode: bookingCode,
             },
             include: {
                 event: true,
-                bus: true // Include Bus info too
+                bus: true
             },
             orderBy: {
-                createdAt: 'desc'
+                createdAt: 'asc' // Assume the first created is the main one
             }
         });
 
         if (!registrant) {
             return {
                 success: false,
-                message: "Data pendaftaran tidak ditemukan. Mohon cek kembali NIK dan Nomor HP Anda.",
+                message: "Kode Booking tidak ditemukan. Mohon periksa kembali.",
             };
         }
 
-        // Find Group Members (Same Booking Code)
-        let groupMembers: any[] = [];
-        if (registrant.bookingCode) {
-            groupMembers = await prisma.registrant.findMany({
-                where: {
-                    bookingCode: registrant.bookingCode,
-                    id: { not: registrant.id } // Exclude self
-                },
-                include: {
-                    bus: true
-                },
-                orderBy: {
-                    createdAt: 'asc'
-                }
-            });
-        }
+        // Find Group Members (All valid members with this booking code)
+        const groupMembers = await prisma.registrant.findMany({
+            where: {
+                bookingCode: bookingCode,
+                id: { not: registrant.id } // All except the one we found above (if we want to list separately)
+            },
+            include: {
+                bus: true
+            },
+            orderBy: {
+                createdAt: 'asc'
+            }
+        });
 
         return {
             success: true,

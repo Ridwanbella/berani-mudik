@@ -2,8 +2,10 @@ import React, { useState } from 'react';
 import { Search, MapPin, Check, Filter, Download, User, Eye, Phone, Calendar, Plus, Edit, Trash2, Users, ChevronDown } from 'lucide-react';
 import { deleteRegistrant } from '@/actions/dashboard';
 import RegistrantFormModal from './RegistrantFormModal';
+import DeleteConfirmationModal from './DeleteConfirmationModal';
 
 const DESTINATIONS = [
+    // ... (rest of DESTINATIONS preserved)
     'All',
     'Kabupaten Donggala',
     'Kabupaten Sigi',
@@ -56,6 +58,8 @@ export default function RegistrantsManager({
     const [showTujuanDropdown, setShowTujuanDropdown] = useState(false);
     const [showFormModal, setShowFormModal] = useState(false);
     const [editingRegistrant, setEditingRegistrant] = useState<any>(null);
+    const [deletingId, setDeletingId] = useState<string | null>(null);
+    const [deletingName, setDeletingName] = useState<string>('');
 
     const getStatusBadge = (status: string) => {
         const styles = status === 'Approved' ? 'bg-green-100 text-green-700' :
@@ -69,14 +73,13 @@ export default function RegistrantsManager({
         );
     };
 
-    const handleDelete = async (id: string, name: string) => {
-        if (confirm(`Apakah anda yakin ingin menghapus data "${name}"? Tindakan ini tidak dapat dibatalkan.`)) {
-            const res = await deleteRegistrant(id);
-            if (res.success) {
-                onRefresh();
-            } else {
-                alert(res.error);
-            }
+    const handleDelete = async () => {
+        if (!deletingId) return;
+        const res = await deleteRegistrant(deletingId);
+        if (res.success) {
+            onRefresh();
+        } else {
+            alert(res.error);
         }
     };
 
@@ -91,14 +94,6 @@ export default function RegistrantsManager({
                     </div>
 
                     <div className="flex gap-2 w-full lg:w-auto">
-                        <button
-                            onClick={() => setShowFormModal(true)}
-                            className="flex items-center justify-center gap-1.5 px-3 py-2 bg-blue-600 text-white rounded-lg text-xs font-semibold hover:bg-blue-700 transition-all w-full lg:w-auto"
-                        >
-                            <Plus size={14} strokeWidth={2.5} />
-                            Tambah
-                        </button>
-
                         <button
                             onClick={onExport}
                             disabled={isExporting}
@@ -221,19 +216,19 @@ export default function RegistrantsManager({
                                     #
                                 </th>
                                 <th className="px-4 py-3 text-left text-[10px] font-semibold text-slate-600 uppercase tracking-wide">
-                                    Nama Pendaftar
+                                    Kode Booking
                                 </th>
                                 <th className="px-4 py-3 text-left text-[10px] font-semibold text-slate-600 uppercase tracking-wide">
-                                    NIK
+                                    Nama Pendaftar (NIK)
                                 </th>
                                 <th className="px-4 py-3 text-left text-[10px] font-semibold text-slate-600 uppercase tracking-wide">
                                     Tujuan
                                 </th>
                                 <th className="px-4 py-3 text-center text-[10px] font-semibold text-slate-600 uppercase tracking-wide">
-                                    Status
+                                    Anggota Keluarga
                                 </th>
-                                <th className="px-4 py-3 text-left text-[10px] font-semibold text-slate-600 uppercase tracking-wide">
-                                    Tanggal
+                                <th className="px-4 py-3 text-center text-[10px] font-semibold text-slate-600 uppercase tracking-wide">
+                                    Status
                                 </th>
                                 <th className="px-4 py-3 text-center text-[10px] font-semibold text-slate-600 uppercase tracking-wide">
                                     Aksi
@@ -249,6 +244,9 @@ export default function RegistrantsManager({
                                             <div className="w-7 h-7 bg-slate-100 rounded-lg"></div>
                                         </td>
                                         <td className="px-4 py-3">
+                                            <div className="h-5 bg-slate-100 rounded w-24"></div>
+                                        </td>
+                                        <td className="px-4 py-3">
                                             <div className="flex items-center gap-2.5">
                                                 <div className="w-9 h-9 bg-slate-100 rounded-lg"></div>
                                                 <div className="flex-1 space-y-2">
@@ -258,22 +256,13 @@ export default function RegistrantsManager({
                                             </div>
                                         </td>
                                         <td className="px-4 py-3">
-                                            <div className="h-5 bg-slate-100 rounded w-28"></div>
-                                        </td>
-                                        <td className="px-4 py-3">
-                                            <div className="flex items-center gap-1.5">
-                                                <div className="w-3 h-3 bg-slate-100 rounded-full"></div>
-                                                <div className="h-2.5 bg-slate-100 rounded w-20"></div>
-                                            </div>
+                                            <div className="h-5 bg-slate-100 rounded w-20"></div>
                                         </td>
                                         <td className="px-4 py-3 text-center">
                                             <div className="h-5 bg-slate-100 rounded-full w-16 mx-auto"></div>
                                         </td>
-                                        <td className="px-4 py-3">
-                                            <div className="space-y-1.5">
-                                                <div className="h-2.5 bg-slate-100 rounded w-20"></div>
-                                                <div className="h-2 bg-slate-50 rounded w-12"></div>
-                                            </div>
+                                        <td className="px-4 py-3 text-center">
+                                            <div className="h-5 bg-slate-100 rounded-full w-16 mx-auto"></div>
                                         </td>
                                         <td className="px-4 py-3">
                                             <div className="flex items-center justify-center gap-2">
@@ -310,25 +299,24 @@ export default function RegistrantsManager({
                                             </div>
                                         </td>
                                         <td className="px-4 py-3">
+                                            <span className="text-xs font-mono font-bold text-slate-700 bg-slate-100 px-2 py-1 rounded border border-slate-200">
+                                                {row.bookingCode || '-'}
+                                            </span>
+                                        </td>
+                                        <td className="px-4 py-3">
                                             <div className="flex items-center gap-2.5">
                                                 <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-blue-500 to-blue-600 text-white flex items-center justify-center font-semibold text-xs shadow-sm">
                                                     {row.nama.substring(0, 2).toUpperCase()}
                                                 </div>
                                                 <div className="flex-1 min-w-0">
-                                                    <p className="text-xs font-medium text-slate-900 truncate group-hover:text-blue-700 transition-colors">
+                                                    <p className="text-xs font-bold text-slate-900 truncate group-hover:text-blue-700 transition-colors">
                                                         {row.nama}
                                                     </p>
-                                                    <p className="text-[10px] text-slate-500 flex items-center gap-1 mt-0.5">
-                                                        <Phone size={9} />
-                                                        <span>{row.phone}</span>
+                                                    <p className="text-[10px] text-slate-500 font-mono mt-0.5">
+                                                        {row.nik}
                                                     </p>
                                                 </div>
                                             </div>
-                                        </td>
-                                        <td className="px-4 py-3">
-                                            <span className="text-[10px] text-slate-700 font-mono bg-slate-100 group-hover:bg-blue-50 px-2 py-1 rounded font-normal">
-                                                {row.nik}
-                                            </span>
                                         </td>
                                         <td className="px-4 py-3">
                                             <div className="flex items-center gap-1.5">
@@ -337,29 +325,15 @@ export default function RegistrantsManager({
                                             </div>
                                         </td>
                                         <td className="px-4 py-3 text-center">
-                                            {getStatusBadge(row.status)}
-                                        </td>
-                                        <td className="px-4 py-3">
-                                            <div className="flex items-center gap-1.5">
-                                                <Calendar size={11} className="text-slate-400" />
-                                                <div className="flex flex-col">
-                                                    <span className="text-[11px] font-normal text-slate-700">
-                                                        {row.createdAt ? new Date(row.createdAt).toLocaleDateString('id-ID', {
-                                                            day: 'numeric',
-                                                            month: 'short',
-                                                            year: '2-digit'
-                                                        }) : '-'}
-                                                    </span>
-                                                    <span className="text-[9px] text-slate-400">
-                                                        {row.createdAt ? new Date(row.createdAt).toLocaleTimeString('id-ID', {
-                                                            hour: '2-digit',
-                                                            minute: '2-digit'
-                                                        }) : ''}
-                                                    </span>
-                                                </div>
+                                            <div className="inline-flex items-center gap-1 px-2 py-1 bg-slate-100 rounded-md">
+                                                <Users size={12} className="text-slate-500" />
+                                                <span className="text-xs font-bold text-slate-700">{row.passengerCount || 1} Orang</span>
                                             </div>
                                         </td>
-                                        <td className="px-4 py-3">
+                                        <td className="px-4 py-3 text-center">
+                                            {getStatusBadge(row.status)}
+                                        </td>
+                                        <td className="px-4 py-3 text-center">
                                             <div className="flex items-center justify-center gap-1">
                                                 <button
                                                     onClick={() => onVerifyClick(row)}
@@ -376,7 +350,7 @@ export default function RegistrantsManager({
                                                     <Edit size={14} strokeWidth={2} />
                                                 </button>
                                                 <button
-                                                    onClick={() => handleDelete(row.id, row.nama)}
+                                                    onClick={() => { setDeletingId(row.id); setDeletingName(row.nama); }}
                                                     className="p-1.5 text-red-600 bg-red-50 hover:bg-red-100 rounded-lg transition-all"
                                                     title="Hapus"
                                                 >
@@ -430,7 +404,10 @@ export default function RegistrantsManager({
                                     </div>
                                     <div className="flex-1 min-w-0">
                                         <p className="font-black text-slate-900 text-lg truncate">{row.nama}</p>
-                                        <p className="text-xs text-slate-500 font-mono bg-white px-2 py-1 rounded inline-block mt-1">{row.nik}</p>
+                                        <p className="text-xs text-slate-500 font-mono bg-white px-2 py-1 rounded inline-block mt-1 mr-2">{row.nik}</p>
+                                        <span className="inline-block text-[10px] font-mono font-bold text-slate-700 bg-blue-50 px-2 py-1 rounded border border-blue-100 mt-1">
+                                            {row.bookingCode || '-'}
+                                        </span>
                                     </div>
                                     {getStatusBadge(row.status)}
                                 </div>
@@ -444,10 +421,10 @@ export default function RegistrantsManager({
                                         </p>
                                     </div>
                                     <div className="bg-white p-3 rounded-2xl">
-                                        <p className="text-[10px] text-slate-400 font-black uppercase tracking-wider mb-1">Tanggal</p>
+                                        <p className="text-[10px] text-slate-400 font-black uppercase tracking-wider mb-1">Keluarga</p>
                                         <p className="text-sm font-bold text-slate-700 flex items-center gap-1">
-                                            <Calendar size={12} className="text-slate-400" />
-                                            {row.createdAt ? new Date(row.createdAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }) : '-'}
+                                            <Users size={12} className="text-slate-400" />
+                                            {row.passengerCount || 1} Orang
                                         </p>
                                     </div>
                                 </div>
@@ -467,8 +444,8 @@ export default function RegistrantsManager({
                                         <Edit size={16} />
                                     </button>
                                     <button
-                                        onClick={() => handleDelete(row.id, row.nama)}
-                                        className="py-3 px-4 bg-red-600 text-white font-bold rounded-2xl text-sm hover:bg-red-700 transition-all"
+                                        onClick={() => { setDeletingId(row.id); setDeletingName(row.nama); }}
+                                        className="py-3 px-4 bg-red-600 text-white font-bold rounded-2xl text-sm hover:bg-red-700 transition-all font-mono"
                                     >
                                         <Trash2 size={16} />
                                     </button>
@@ -521,6 +498,15 @@ export default function RegistrantsManager({
                     }}
                 />
             )}
+
+            {/* Delete Confirmation Modal */}
+            <DeleteConfirmationModal
+                isOpen={!!deletingId}
+                onClose={() => { setDeletingId(null); setDeletingName(''); }}
+                onConfirm={handleDelete}
+                title={deletingName}
+                description="Semua data anggota keluarga terkait dengan kode booking ini juga akan dihapus secara permanen."
+            />
         </div>
     );
 }

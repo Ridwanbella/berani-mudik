@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { getRegistrants } from '@/actions/dashboard';
+import RegistrantDetailModal from '../components/RegistrantDetailModal';
 import RegistrantsManager from '../components/RegistrantsManager';
 
 export default function PemudikPage() {
@@ -10,6 +11,8 @@ export default function PemudikPage() {
     const [totalPages, setTotalPages] = useState(1);
     const [totalRegistrants, setTotalRegistrants] = useState(0);
     const [isLoading, setIsLoading] = useState(true);
+    const [showDetailModal, setShowDetailModal] = useState(false);
+    const [selectedDetailId, setSelectedDetailId] = useState<string | null>(null);
 
     const [filters, setFilters] = useState({
         search: '',
@@ -49,12 +52,14 @@ export default function PemudikPage() {
         const { getRegistrants } = await import('@/actions/dashboard');
         const { registrants } = await getRegistrants(1, -1, filters.search, filters.status, filters.tujuan, true);
 
-        const headers = ['Nama', 'NIK', 'No HP', 'Tujuan', 'Status', 'Tanggal Daftar'];
+        const headers = ['Kode Booking', 'Nama', 'NIK', 'No HP', 'Tujuan', 'Jumlah Penumpang', 'Status', 'Tanggal Daftar'];
         const rows = registrants.map((r: any) => [
+            `"${r.bookingCode || ''}"`,
             `"${r.nama || ''}"`,
             `'${r.nik || ''}'`,
             `"${r.phone || ''}"`,
             `"${r.tujuan || ''}"`,
+            `"${r.passengerCount || 1}"`,
             `"${r.status || ''}"`,
             `"${r.createdAt ? new Date(r.createdAt).toLocaleDateString() : ''}"`
         ]);
@@ -89,11 +94,20 @@ export default function PemudikPage() {
                 onExport={handleExport}
                 isExporting={isExporting}
                 onVerifyClick={(reg) => {
-                    // Logic for detailing or verifying - maybe a modal here or redirect?
-                    // For now, we'll keep it simple as the user focused on sidebar structure
+                    setSelectedDetailId(reg.id);
+                    setShowDetailModal(true);
                 }}
                 onRefresh={() => setRefreshKey(prev => prev + 1)}
             />
+            {showDetailModal && selectedDetailId && (
+                <RegistrantDetailModal
+                    registrantId={selectedDetailId}
+                    onClose={() => {
+                        setShowDetailModal(false);
+                        setSelectedDetailId(null);
+                    }}
+                />
+            )}
         </div>
     );
 }

@@ -4,6 +4,8 @@ import React, { useState, useEffect } from 'react';
 import { Bus, Plus, Filter, Edit, Trash2 } from 'lucide-react';
 import { getBuses, createBus, updateBus, deleteBus } from '@/actions/bus';
 import { getEventsAdmin } from '@/actions/quota';
+import ConfirmModal from './ConfirmModal';
+import { motion, AnimatePresence } from 'framer-motion';
 
 export default function BusManager() {
     const [busesData, setBusesData] = useState<any[]>([]);
@@ -12,6 +14,7 @@ export default function BusManager() {
     const [selectedBusDest, setSelectedBusDest] = useState<number | null>(null);
     const [showBusModal, setShowBusModal] = useState(false);
     const [editingBus, setEditingBus] = useState<any>(null);
+    const [deletingBusId, setDeletingBusId] = useState<number | null>(null);
 
     const fetchBusesData = async () => {
         setIsLoading(true);
@@ -64,11 +67,12 @@ export default function BusManager() {
         }
     };
 
-    const handleDeleteBus = async (id: number) => {
-        if (!confirm("Yakin hapus bus ini?")) return;
-        const res = await deleteBus(id);
+    const handleDeleteBus = async () => {
+        if (!deletingBusId) return;
+        const res = await deleteBus(deletingBusId);
         if (res.success) {
-            setBusesData(prev => prev.filter(b => b.id !== id));
+            setBusesData(prev => prev.filter(b => b.id !== deletingBusId));
+            setDeletingBusId(null);
         } else {
             alert(res.error);
         }
@@ -130,7 +134,7 @@ export default function BusManager() {
                                         <Edit size={18} />
                                     </button>
                                     <button
-                                        onClick={() => handleDeleteBus(bus.id)}
+                                        onClick={() => setDeletingBusId(bus.id)}
                                         className="p-2 text-slate-400 hover:bg-red-50 hover:text-red-600 rounded-xl transition-colors"
                                     >
                                         <Trash2 size={18} />
@@ -216,6 +220,16 @@ export default function BusManager() {
                     </motion.div>
                 </div>
             )}
+
+            <ConfirmModal
+                isOpen={!!deletingBusId}
+                onClose={() => setDeletingBusId(null)}
+                onConfirm={handleDeleteBus}
+                title="Hapus Armada Bus?"
+                description="Tindakan ini akan menghapus data armada bus secara permanen. Pastikan tidak ada pendaftar yang teralokasi ke bus ini."
+                variant="danger"
+                confirmText="Hapus Armada"
+            />
         </div>
     );
 }

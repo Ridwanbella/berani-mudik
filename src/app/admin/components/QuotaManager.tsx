@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Plus, Calendar, Clock, Edit, Trash2, MapPin } from 'lucide-react';
 import { getEventsAdmin, createEvent, toggleEventStatus, addDestination, updateEvent, deleteEvent, updateDestination, deleteDestination } from '@/actions/quota';
+import ConfirmModal from './ConfirmModal';
+import { motion, AnimatePresence } from 'framer-motion';
 
 export default function QuotaManager() {
     const [eventsData, setEventsData] = useState<any[]>([]);
@@ -9,6 +11,7 @@ export default function QuotaManager() {
     const [showDestinationModal, setShowDestinationModal] = useState<number | null>(null);
     const [editingEvent, setEditingEvent] = useState<any>(null);
     const [editingDestination, setEditingDestination] = useState<{ eventId: number; dest: any } | null>(null);
+    const [confirmAction, setConfirmAction] = useState<{ type: string; id: number; current?: any } | null>(null);
 
     // Fetch Events logic
     useEffect(() => {
@@ -32,11 +35,13 @@ export default function QuotaManager() {
         }
     };
 
-    const handleToggleEvent = async (id: number, current: boolean) => {
-        if (!confirm(current ? "Nonaktifkan event ini?" : "Aktifkan event ini? Event aktif lain akan dinonaktifkan.")) return;
+    const handleToggleEvent = async () => {
+        if (!confirmAction) return;
+        const { id, current } = confirmAction;
         await toggleEventStatus(id, !current);
         const data = await getEventsAdmin();
         setEventsData(data);
+        setConfirmAction(null);
     };
 
     const handleUpdateEvent = async (formData: FormData) => {
@@ -51,12 +56,13 @@ export default function QuotaManager() {
         }
     };
 
-    const handleDeleteEvent = async (id: number) => {
-        if (!confirm("Hapus event ini? Semua tujuan dalam event ini juga akan dihapus.")) return;
-        const res = await deleteEvent(id);
+    const handleDeleteEvent = async () => {
+        if (!confirmAction) return;
+        const res = await deleteEvent(confirmAction.id);
         if (res.success) {
             const data = await getEventsAdmin();
             setEventsData(data);
+            setConfirmAction(null);
         } else {
             alert(res.message);
         }
@@ -74,12 +80,13 @@ export default function QuotaManager() {
         }
     };
 
-    const handleDeleteDestination = async (destId: number) => {
-        if (!confirm("Hapus tujuan ini?")) return;
-        const res = await deleteDestination(destId);
+    const handleDeleteDestination = async () => {
+        if (!confirmAction) return;
+        const res = await deleteDestination(confirmAction.id);
         if (res.success) {
             const data = await getEventsAdmin();
             setEventsData(data);
+            setConfirmAction(null);
         } else {
             alert(res.message);
         }
@@ -137,14 +144,14 @@ export default function QuotaManager() {
                                         <Edit size={16} />
                                     </button>
                                     <button
-                                        onClick={() => handleDeleteEvent(event.id)}
-                                        className="p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+                                        onClick={() => setConfirmAction({ type: 'deleteEvent', id: event.id })}
+                                        className="p-2 text-slate-400 hover:text-red-50 hover:bg-red-50 rounded-lg transition-colors"
                                         title="Hapus Event"
                                     >
                                         <Trash2 size={16} />
                                     </button>
                                     <button
-                                        onClick={() => handleToggleEvent(event.id, event.isActive)}
+                                        onClick={() => setConfirmAction({ type: 'toggleEvent', id: event.id, current: event.isActive })}
                                         className={`px-4 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all flex-1 md:flex-none border ${event.isActive ? 'border-red-100 text-red-500 hover:bg-red-50' : 'border-green-100 text-green-600 hover:bg-green-50'}`}
                                     >
                                         {event.isActive ? 'Nonaktifkan' : 'Aktifkan Event'}
@@ -193,7 +200,7 @@ export default function QuotaManager() {
                                                                 <Edit size={14} />
                                                             </button>
                                                             <button
-                                                                onClick={() => handleDeleteDestination(dest.id)}
+                                                                onClick={() => setConfirmAction({ type: 'deleteDestination', id: dest.id })}
                                                                 className="p-1.5 text-slate-300 hover:text-red-500 hover:bg-red-50 rounded-md transition-colors"
                                                                 title="Hapus"
                                                             >
@@ -333,6 +340,31 @@ export default function QuotaManager() {
                     </div>
                 </div>
             )}
+
+            <ConfirmModal
+                isOpen={!!confirmAction}
+                onClose={() => setConfirmAction(null)}
+                onConfirm={async () => {
+                    if (confirmAction?.type === 'toggleEvent') await handleToggleEvent();
+                    if (confirmAction?.type === 'deleteEvent') await handleDeleteEvent();
+                    if (confirmAction?.type === 'deleteDestination') await handleDeleteDestination();
+                }}
+                title={
+                    confirmAction?.type === 'toggleEvent' ? (confirmAction.current ? 'Nonaktifkan Event?' : 'Aktifkan Event?') :
+                        confirmAction?.type === 'deleteEvent' ? 'Hapus Event?' :
+                            'Hapus Tujuan?'
+                }
+                description={
+                    confirmAction?.type === 'toggleEvent' ? (confirmAction.current ? 'Menonaktifkan event akan menutup pendaftaran untuk semua tujuan di dalamnya.' : 'Mengaktifkan event ini akan mematikan event aktif lainnya.') :
+                        confirmAction?.type === 'deleteEvent' ? 'Semua tujuan dan kuota dalam event ini akan dihapus secara permanen.' :
+                            'Tujuan ini akan dihapus secara permanen dari daftar kuota.'
+                }
+                variant={confirmAction?.type === 'toggleEvent' && !confirmAction.current ? 'warning' : 'danger'}
+                confirmText={
+                    confirmAction?.type === 'toggleEvent' ? (confirmAction.current ? 'Nonaktifkan' : 'Aktifkan') :
+                        'Hapus Sekarang'
+                }
+            />
         </div>
     );
 }

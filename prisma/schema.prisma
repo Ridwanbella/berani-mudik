@@ -74,7 +74,11 @@ model Registrant {
   tempat_lahir    String?
   tanggal_lahir   DateTime?
   hubungan        String?  @default("Kepala Keluarga") // Hubungan dengan pendaftar utama
+  jenisKelamin    String?
+  seatNumber String?
+  ticketCode String?
   parentId        String?  // ID pendaftar utama jika ini adalah anggota keluarga
+  rejectionReason String?
   
   @@unique([nik, eventId])
 }

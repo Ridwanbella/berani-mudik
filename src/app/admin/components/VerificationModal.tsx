@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { motion } from 'framer-motion';
-import { X, AlertCircle, MapPin, Check, Calendar, CreditCard } from 'lucide-react';
+import { X, AlertCircle, MapPin, Check, Calendar, CreditCard, Loader2, Bus } from 'lucide-react';
 
 type VerificationModalProps = {
     registrant: any;
@@ -22,6 +22,8 @@ export default function VerificationModal({ registrant, onClose, onVerify, isUpd
             year: 'numeric'
         });
     };
+
+    const isApproved = registrant.status === 'Approved';
 
     return (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 overflow-hidden">
@@ -76,6 +78,29 @@ export default function VerificationModal({ registrant, onClose, onVerify, isUpd
                     </div>
 
                     <div className="space-y-8 flex-1">
+                        {/* Bus Assignment Info (Only if Approved) */}
+                        {isApproved && (
+                            <div className="space-y-4">
+                                <label className="text-[10px] font-black text-green-600 uppercase tracking-widest flex items-center gap-2">
+                                    <Bus size={12} /> Informasi Armada & Kursi
+                                </label>
+                                <div className="bg-green-50 border border-green-100 p-6 rounded-3xl grid grid-cols-2 gap-4">
+                                    <div>
+                                        <p className="text-[9px] font-black text-green-400 uppercase tracking-widest mb-1">Armada / Bus</p>
+                                        <p className="text-sm font-black text-green-900">{registrant.bus?.name || 'Bus Assigned'}</p>
+                                    </div>
+                                    <div>
+                                        <p className="text-[9px] font-black text-green-400 uppercase tracking-widest mb-1">Nomor Polisi</p>
+                                        <p className="text-sm font-black text-green-900 font-mono italic">{registrant.bus?.nopol || '-'}</p>
+                                    </div>
+                                    <div className="col-span-2 pt-2 border-t border-green-200/50">
+                                        <p className="text-[9px] font-black text-green-400 uppercase tracking-widest mb-1">Nomor Kursi</p>
+                                        <p className="text-xl font-black text-green-900 tracking-tighter">KURSI {registrant.seatNumber || '-'}</p>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
                         {/* Identity Block */}
                         <div className="space-y-4">
                             <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
@@ -84,7 +109,7 @@ export default function VerificationModal({ registrant, onClose, onVerify, isUpd
                             <div className="bg-slate-50/50 p-6 rounded-3xl border border-slate-100 space-y-4">
                                 <div>
                                     <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1">Nama Lengkap</p>
-                                    <p className="text-base font-black text-slate-900 leading-none">{registrant.nama}</p>
+                                    <p className="text-base font-black text-slate-900">{registrant.nama}</p>
                                 </div>
                                 <div className="grid grid-cols-2 gap-4">
                                     <div>
@@ -95,20 +120,10 @@ export default function VerificationModal({ registrant, onClose, onVerify, isUpd
                                         <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1">WhatsApp</p>
                                         <p className="text-xs font-black text-slate-700">{registrant.phone}</p>
                                     </div>
-                                </div>
-                                <div className="grid grid-cols-2 gap-4">
                                     <div>
-                                        <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1">Tempat Lahir</p>
-                                        <p className="text-xs font-black text-slate-700">{registrant.tempat_lahir || '-'}</p>
+                                        <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1">Jenis Kelamin</p>
+                                        <p className="text-xs font-black text-slate-700">{registrant.jenisKelamin || '-'}</p>
                                     </div>
-                                    <div>
-                                        <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1">Tanggal Lahir</p>
-                                        <p className="text-xs font-black text-slate-700">{formatDate(registrant.tanggal_lahir)}</p>
-                                    </div>
-                                </div>
-                                <div className="pt-3 border-t border-slate-200/50">
-                                    <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1">Domisili Sekarang</p>
-                                    <p className="text-[10px] font-bold text-slate-600 leading-relaxed bg-white p-3 rounded-xl border border-slate-100 italic">"{registrant.alamat_saat_ini}"</p>
                                 </div>
                             </div>
                         </div>
@@ -131,22 +146,24 @@ export default function VerificationModal({ registrant, onClose, onVerify, isUpd
                     </div>
 
                     {/* Action Block */}
-                    <div className="mt-12 flex flex-col sm:flex-row gap-4 pt-8 border-t border-slate-100">
-                        <button
-                            onClick={() => onVerify('Rejected')}
-                            disabled={isUpdating}
-                            className="flex-1 py-4.5 rounded-2xl border-2 border-slate-50 text-slate-400 font-black text-[10px] uppercase tracking-[0.2em] hover:bg-red-50 hover:text-red-500 hover:border-red-100 transition-all active:scale-95 disabled:opacity-50"
-                        >
-                            Tolak Pendaftaran
-                        </button>
-                        <button
-                            onClick={() => onVerify('Approved')}
-                            disabled={isUpdating}
-                            className="flex-[2] py-4.5 rounded-2xl bg-slate-900 text-white font-black text-[10px] uppercase tracking-[0.2em] hover:bg-black transition-all shadow-2xl shadow-slate-900/10 active:scale-95 disabled:opacity-50 flex items-center justify-center gap-3"
-                        >
-                            {isUpdating ? <Loader2 size={16} className="animate-spin" /> : <><Check size={18} /> Setujui Berangkat</>}
-                        </button>
-                    </div>
+                    {!isApproved && (
+                        <div className="mt-12 flex flex-col sm:flex-row gap-4 pt-8 border-t border-slate-100">
+                            <button
+                                onClick={() => onVerify('Rejected')}
+                                disabled={isUpdating}
+                                className="flex-1 py-4.5 rounded-2xl border-2 border-slate-50 text-slate-400 font-black text-[10px] uppercase tracking-[0.2em] hover:bg-red-50 hover:text-red-500 hover:border-red-100 transition-all active:scale-95 disabled:opacity-50"
+                            >
+                                Tolak Pendaftaran
+                            </button>
+                            <button
+                                onClick={() => onVerify('Approved')}
+                                disabled={isUpdating}
+                                className="flex-[2] py-4.5 rounded-2xl bg-slate-900 text-white font-black text-[10px] uppercase tracking-[0.2em] hover:bg-black transition-all shadow-2xl shadow-slate-900/10 active:scale-95 disabled:opacity-50 flex items-center justify-center gap-3"
+                            >
+                                {isUpdating ? <Loader2 size={16} className="animate-spin" /> : <><Check size={18} /> Setujui Berangkat</>}
+                            </button>
+                        </div>
+                    )}
                 </div>
             </motion.div>
         </div>

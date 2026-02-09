@@ -24,7 +24,8 @@ import {
     Map,
     Activity,
     UserPlus,
-    Loader2
+    Loader2,
+    Bus
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -33,6 +34,7 @@ type Passenger = {
     nik: string;
     nama: string;
     hubungan: string;
+    jenisKelamin: string;
     nikValidating?: boolean;
     nikError?: string;
     nikAvailable?: boolean | null;
@@ -45,6 +47,7 @@ export default function RegistrationForm() {
         nama: '',
         tempat_lahir: '',
         tanggal_lahir: '',
+        jenisKelamin: '',
         phone: '',
         tujuan: '',
         alamat_saat_ini: '',
@@ -126,7 +129,7 @@ export default function RegistrationForm() {
 
     const addPassenger = () => {
         if (passengers.length >= 4) return;
-        setPassengers([...passengers, { nik: '', nama: '', hubungan: 'Anak', nikAvailable: null }]);
+        setPassengers([...passengers, { nik: '', nama: '', hubungan: 'Anak', jenisKelamin: '', nikAvailable: null }]);
     };
 
     const removePassenger = (index: number) => setPassengers(passengers.filter((_, i) => i !== index));
@@ -183,12 +186,14 @@ export default function RegistrationForm() {
             if (formData.nama.length < 3) n.nama = "Nama minimal 3 karakter";
             if (!formData.tempat_lahir) n.tempat_lahir = "Wajib diisi";
             if (!formData.tanggal_lahir) n.tanggal_lahir = "Wajib diisi";
+            if (!formData.jenisKelamin) n.jenisKelamin = "Pilih jenis kelamin";
             if (formData.phone.length < 10) n.phone = "Nomor tidak valid";
             if (formData.alamat_saat_ini.length < 10) n.alamat_saat_ini = "Alamat terlalu singkat";
             if (!ktpFile) n.ktpFile = "Upload KTP diperlukan";
             passengers.forEach((p, i) => {
                 if (p.nik.length !== 16) n[`pax_${i}_nik`] = "NIK 16 digit";
                 if (p.nama.length < 3) n[`pax_${i}_nama`] = "Nama terlalu pendek";
+                if (!p.jenisKelamin) n[`pax_${i}_jenisKelamin`] = "Pilih jenis kelamin";
                 if (p.nikAvailable === false) n[`pax_${i}_nik`] = p.nikError || "NIK tidak valid";
             });
         }
@@ -213,7 +218,12 @@ export default function RegistrationForm() {
         Object.entries(formData).forEach(([k, v]) => p.append(k, k === 'syaratOk' ? (v ? 'on' : '') : v.toString()));
         if (ktpFile) p.append('ktpFile', ktpFile);
         if (activeEvent) p.append('eventId', activeEvent.id.toString());
-        p.append('passengers', JSON.stringify(passengers.map(({ nik, nama, hubungan }) => ({ nik, nama, hubungan }))));
+        p.append('passengers', JSON.stringify(passengers.map(({ nik, nama, hubungan, jenisKelamin }) => ({
+            nik,
+            nama,
+            hubungan,
+            jenisKelamin
+        }))));
         try {
             const res = await submitRegistration(null, p);
             setBookingResult(res); // Store full result
@@ -236,11 +246,125 @@ export default function RegistrationForm() {
     };
 
     if (isLoadingEvent) return (
-        <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-slate-50 flex items-center justify-center p-4">
-            <div className="bg-white rounded-2xl p-16 text-center border border-slate-200 shadow-xl shadow-slate-200/50">
-                <Loader2 className="text-blue-600 animate-spin w-10 h-10 mx-auto mb-4" strokeWidth={2.5} />
-                <p className="text-sm font-semibold text-slate-700 mb-1">Memuat formulir...</p>
-                <p className="text-[10px] text-slate-400">Mohon tunggu sebentar</p>
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-gradient-to-br from-slate-50 via-white to-blue-50/30 backdrop-blur-sm">
+            <div className="relative flex flex-col items-center gap-5 px-6">
+                <div className="relative">
+                    <motion.div
+                        animate={{
+                            scale: [1, 1.2, 1],
+                            opacity: [0.3, 0.6, 0.3]
+                        }}
+                        transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
+                        className="absolute inset-0 bg-blue-500/10 rounded-full blur-2xl"
+                    />
+                    <motion.div
+                        animate={{ rotate: 360 }}
+                        transition={{ duration: 3, repeat: Infinity, ease: "linear" }}
+                        className="absolute -inset-2.5 border border-blue-200 border-t-blue-600 rounded-full"
+                    />
+                    <motion.div
+                        initial={{ scale: 0.8, opacity: 0 }}
+                        animate={{ scale: 1, opacity: 1 }}
+                        transition={{ duration: 0.5 }}
+                        className="relative w-16 h-16 bg-white rounded-2xl shadow-xl shadow-blue-500/10 border border-blue-100 flex items-center justify-center overflow-hidden"
+                    >
+                        <motion.div
+                            animate={{
+                                backgroundPosition: ['0% 50%', '100% 50%', '0% 50%']
+                            }}
+                            transition={{ duration: 3, repeat: Infinity }}
+                            className="absolute inset-0 bg-gradient-to-r from-blue-50 via-blue-100 to-blue-50 opacity-40"
+                            style={{ backgroundSize: '200% 100%' }}
+                        />
+                        <motion.div
+                            animate={{
+                                y: [0, -4, 0],
+                                rotate: [0, -1, 1, 0]
+                            }}
+                            transition={{
+                                duration: 2,
+                                repeat: Infinity,
+                                ease: "easeInOut"
+                            }}
+                            className="relative z-10"
+                        >
+                            <Bus size={28} className="text-blue-600" strokeWidth={2.5} />
+                        </motion.div>
+                        <motion.div
+                            animate={{ x: [-80, 160] }}
+                            transition={{ duration: 2, repeat: Infinity, repeatDelay: 1 }}
+                            className="absolute inset-0 w-1/3 bg-gradient-to-r from-transparent via-white/40 to-transparent skew-x-12"
+                        />
+                    </motion.div>
+                </div>
+
+                <div className="flex flex-col items-center gap-2">
+                    <div className="flex items-center gap-1.5 overflow-hidden">
+                        <div className="flex">
+                            {['B', 'E', 'R', 'A', 'N', 'I'].map((letter, i) => (
+                                <motion.span
+                                    key={i}
+                                    initial={{ y: 15, opacity: 0 }}
+                                    animate={{ y: 0, opacity: 1 }}
+                                    transition={{ delay: i * 0.05, duration: 0.4 }}
+                                    className="text-xl font-black text-slate-900 tracking-tighter"
+                                >
+                                    {letter}
+                                </motion.span>
+                            ))}
+                        </div>
+                        <div className="flex">
+                            {['M', 'U', 'D', 'I', 'K'].map((letter, i) => (
+                                <motion.span
+                                    key={i}
+                                    initial={{ y: 15, opacity: 0 }}
+                                    animate={{ y: 0, opacity: 1 }}
+                                    transition={{ delay: 0.3 + (i * 0.05), duration: 0.4 }}
+                                    className="text-xl font-black bg-gradient-to-r from-blue-600 to-blue-500 bg-clip-text text-transparent tracking-tighter"
+                                >
+                                    {letter}
+                                </motion.span>
+                            ))}
+                        </div>
+                    </div>
+                    <motion.p
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        transition={{ delay: 0.6 }}
+                        className="text-[8px] font-black text-slate-400 uppercase tracking-[0.4em] ml-1"
+                    >
+                        Dishub Prov. Sulteng
+                    </motion.p>
+                    <div className="w-32 h-0.5 bg-slate-100 rounded-full overflow-hidden mt-1">
+                        <motion.div
+                            initial={{ x: '-100%' }}
+                            animate={{ x: '100%' }}
+                            transition={{
+                                duration: 1.5,
+                                repeat: Infinity,
+                                ease: "easeInOut"
+                            }}
+                            className="h-full w-1/2 bg-gradient-to-r from-blue-400 via-blue-600 to-blue-400 rounded-full"
+                        />
+                    </div>
+                    <div className="flex items-center gap-1.5 mt-1.5">
+                        {[0, 1, 2].map((i) => (
+                            <motion.div
+                                key={i}
+                                animate={{
+                                    scale: [1, 1.3, 1],
+                                    opacity: [0.3, 1, 0.3]
+                                }}
+                                transition={{
+                                    duration: 1,
+                                    repeat: Infinity,
+                                    delay: i * 0.2
+                                }}
+                                className="w-1.5 h-1.5 bg-blue-500/60 rounded-full"
+                            />
+                        ))}
+                    </div>
+                </div>
             </div>
         </div>
     );
@@ -504,17 +628,40 @@ export default function RegistrationForm() {
                                             {errors.tanggal_lahir && <p className="text-red-500 text-[10px] font-medium flex items-center gap-1"><AlertCircle size={10} /> {errors.tanggal_lahir}</p>}
                                         </div>
 
+                                        {/* Jenis Kelamin */}
+                                        <div className="space-y-1.5">
+                                            <label className="text-xs font-bold text-slate-700 uppercase tracking-wide flex items-center gap-1.5">
+                                                <Activity size={12} className="text-blue-600" />
+                                                Jenis Kelamin
+                                            </label>
+                                            <div className="relative">
+                                                <select
+                                                    name="jenisKelamin"
+                                                    value={formData.jenisKelamin}
+                                                    onChange={handleInputChange}
+                                                    required
+                                                    className="w-full px-4 py-2.5 rounded-lg border border-slate-200 bg-white text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all outline-none shadow-sm hover:shadow-md appearance-none cursor-pointer pr-10"
+                                                >
+                                                    <option value="" disabled>Pilih Jenis Kelamin</option>
+                                                    <option value="Laki-laki">Laki-laki</option>
+                                                    <option value="Perempuan">Perempuan</option>
+                                                </select>
+                                                <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" size={16} />
+                                            </div>
+                                            {errors.jenisKelamin && <p className="text-red-500 text-[9px] font-medium flex items-center gap-1 mt-0.5"><AlertCircle size={8} /> {errors.jenisKelamin}</p>}
+                                        </div>
+
                                         {/* Phone */}
-                                        <div className="md:col-span-2 space-y-1.5">
+                                        <div className="space-y-1.5">
                                             <label className="text-xs font-bold text-slate-700 uppercase tracking-wide flex items-center gap-1.5">
                                                 <Phone size={12} className="text-blue-600" />
-                                                Nomor WhatsApp Aktif
+                                                WhatsApp Aktif
                                             </label>
                                             <div className="relative">
                                                 <input
                                                     type="tel"
                                                     name="phone"
-                                                    placeholder="Contoh: 08..."
+                                                    placeholder="08..."
                                                     maxLength={13}
                                                     className={`w-full px-4 py-2.5 rounded-lg border text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all outline-none shadow-sm hover:shadow-md placeholder:text-xs ${errors.phone ? 'border-red-400 bg-red-50/30' : 'border-slate-200 bg-white'}`}
                                                     value={formData.phone}
@@ -527,8 +674,11 @@ export default function RegistrationForm() {
                                                     </div>
                                                 )}
                                             </div>
-                                            <p className="text-[8px] text-slate-500 mt-0.5">10-13 digit, diawali 08</p>
-                                            {errors.phone && <p className="text-red-500 text-[8px] font-medium flex items-center gap-1 mt-0.5"><AlertCircle size={8} /> {errors.phone}</p>}
+                                            {errors.phone ? (
+                                                <p className="text-red-500 text-[8px] font-medium flex items-center gap-1 mt-0.5"><AlertCircle size={8} /> {errors.phone}</p>
+                                            ) : (
+                                                <p className="text-[8px] text-slate-400 mt-0.5">10-13 digit, contoh: 0812...</p>
+                                            )}
                                         </div>
 
                                         {/* Alamat */}
@@ -601,44 +751,97 @@ export default function RegistrationForm() {
                                             )}
                                         </div>
 
-                                        <div className="space-y-2">
+                                        <div className="space-y-3">
                                             <div className="space-y-3">
                                                 {passengers.map((p, i) => (
-                                                    <div key={i} className="p-4 bg-slate-50/50 rounded-lg border border-slate-200/60 relative">
-                                                        <button type="button" onClick={() => removePassenger(i)} className="absolute top-2 right-2 p-1.5 text-slate-400 hover:text-red-500 bg-white rounded border border-slate-200 transition-colors shadow-sm">
-                                                            <X size={12} />
+                                                    <div key={i} className="p-5 bg-white rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition-all relative group">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => removePassenger(i)}
+                                                            className="absolute top-3 right-3 p-2 text-slate-300 hover:text-red-500 hover:bg-red-50 rounded-lg transition-all opacity-0 group-hover:opacity-100"
+                                                            title="Hapus anggota"
+                                                        >
+                                                            <X size={16} strokeWidth={2.5} />
                                                         </button>
-                                                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pr-6">
+
+                                                        {/* Header */}
+                                                        <div className="flex items-center gap-2 mb-4 pb-3 border-b border-slate-100">
+                                                            <div className="w-7 h-7 rounded-lg bg-blue-100 flex items-center justify-center">
+                                                                <User size={14} className="text-blue-600" />
+                                                            </div>
+                                                            <h4 className="text-xs font-black text-slate-700 uppercase tracking-wide">Anggota Keluarga #{i + 1}</h4>
+                                                        </div>
+
+                                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                                            {/* NIK */}
                                                             <div className="space-y-1.5">
-                                                                <label className="text-xs font-bold text-slate-700 uppercase tracking-wide">NIK</label>
+                                                                <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">NIK (16 Digit)</label>
                                                                 <div className="relative">
-                                                                    <input maxLength={16} placeholder="16 digit" className={`w-full px-3 py-2 rounded-lg border text-sm font-medium outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 transition-all placeholder:text-xs ${p.nikAvailable === false ? 'border-red-400 bg-red-50/20' : 'border-slate-200 bg-white'}`} value={p.nik} onChange={(e) => handlePassengerChange(i, 'nik', e.target.value)} />
-                                                                    <div className="absolute right-2 top-1/2 -translate-y-1/2">
-                                                                        {p.nikValidating && <Loader2 size={12} className="text-blue-500 animate-spin" />}
-                                                                        {p.nikAvailable === true && <Check size={14} className="text-green-500" />}
-                                                                        {p.nikAvailable === false && <X size={14} className="text-red-500" />}
+                                                                    <input
+                                                                        maxLength={16}
+                                                                        placeholder="Nomor Induk Kependudukan"
+                                                                        className={`w-full px-3 py-2.5 rounded-lg border text-sm font-medium outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all placeholder:text-xs ${p.nikAvailable === false ? 'border-red-400 bg-red-50/30' : 'border-slate-200 bg-slate-50'}`}
+                                                                        value={p.nik}
+                                                                        onChange={(e) => handlePassengerChange(i, 'nik', e.target.value)}
+                                                                    />
+                                                                    <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                                                                        {p.nikValidating && <Loader2 size={14} className="text-blue-500 animate-spin" />}
+                                                                        {p.nikAvailable === true && <Check size={16} className="text-green-500" />}
+                                                                        {p.nikAvailable === false && <X size={16} className="text-red-500" />}
                                                                     </div>
                                                                 </div>
-                                                                {p.nikAvailable === true && <p className="text-[10px] text-green-600 font-medium flex items-center gap-1 mt-0.5"><Check size={10} /> NIK tersedia</p>}
+                                                                {p.nikAvailable === true && <p className="text-[9px] text-green-600 font-medium flex items-center gap-1"><Check size={9} /> NIK tersedia</p>}
                                                                 {p.nikAvailable === false && (
-                                                                    <p className="text-red-500 text-[10px] font-medium flex items-center gap-1 mt-0.5 leading-tight">
-                                                                        <AlertCircle size={10} className="shrink-0" />
-                                                                        <span>{p.nikError || errors[`pax_${i}_nik`] || "NIK terdaftar"}</span>
+                                                                    <p className="text-red-500 text-[9px] font-medium flex items-center gap-1 leading-tight">
+                                                                        <AlertCircle size={9} className="shrink-0" />
+                                                                        <span>{p.nikError || errors[`pax_${i}_nik`] || "NIK sudah terdaftar"}</span>
                                                                     </p>
                                                                 )}
                                                             </div>
+
+                                                            {/* Nama */}
                                                             <div className="space-y-1.5">
-                                                                <label className="text-xs font-bold text-slate-700 uppercase tracking-wide">Nama</label>
-                                                                <input placeholder="Nama lengkap" className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white text-sm font-medium outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 transition-all placeholder:text-xs" value={p.nama} onChange={(e) => handlePassengerChange(i, 'nama', e.target.value)} />
+                                                                <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Nama Lengkap</label>
+                                                                <input
+                                                                    placeholder="Sesuai KTP"
+                                                                    className="w-full px-3 py-2.5 rounded-lg border border-slate-200 bg-slate-50 text-sm font-medium outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all placeholder:text-xs"
+                                                                    value={p.nama}
+                                                                    onChange={(e) => handlePassengerChange(i, 'nama', e.target.value)}
+                                                                />
                                                             </div>
+
+                                                            {/* Hubungan */}
                                                             <div className="space-y-1.5">
-                                                                <label className="text-xs font-bold text-slate-700 uppercase tracking-wide">Hubungan</label>
+                                                                <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Hubungan Keluarga</label>
                                                                 <div className="relative">
-                                                                    <select className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white text-sm font-medium appearance-none cursor-pointer outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 transition-all pr-8" value={p.hubungan} onChange={(e) => handlePassengerChange(i, 'hubungan', e.target.value)}>
+                                                                    <select
+                                                                        className="w-full px-3 py-2.5 rounded-lg border border-slate-200 bg-slate-50 text-sm font-medium appearance-none cursor-pointer outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all pr-9"
+                                                                        value={p.hubungan}
+                                                                        onChange={(e) => handlePassengerChange(i, 'hubungan', e.target.value)}
+                                                                    >
                                                                         {['Istri', 'Suami', 'Anak', 'Orang Tua', 'Kerabat'].map(h => <option key={h}>{h}</option>)}
                                                                     </select>
-                                                                    <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" size={12} />
+                                                                    <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" size={14} />
                                                                 </div>
+                                                            </div>
+
+                                                            {/* Jenis Kelamin */}
+                                                            <div className="space-y-1.5">
+                                                                <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Jenis Kelamin</label>
+                                                                <div className="relative">
+                                                                    <select
+                                                                        value={p.jenisKelamin}
+                                                                        onChange={(e) => handlePassengerChange(i, 'jenisKelamin', e.target.value)}
+                                                                        required
+                                                                        className="w-full px-3 py-2.5 rounded-lg border border-slate-200 bg-slate-50 text-sm font-medium appearance-none cursor-pointer outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all pr-9"
+                                                                    >
+                                                                        <option value="" disabled>Pilih Jenis Kelamin</option>
+                                                                        <option value="Laki-laki">Laki-laki</option>
+                                                                        <option value="Perempuan">Perempuan</option>
+                                                                    </select>
+                                                                    <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" size={14} />
+                                                                </div>
+                                                                {errors[`pax_${i}_jenisKelamin`] && <p className="text-red-500 text-[9px] font-medium flex items-center gap-1 mt-1"><AlertCircle size={8} /> {errors[`pax_${i}_jenisKelamin`]}</p>}
                                                             </div>
                                                         </div>
                                                     </div>
@@ -799,6 +1002,10 @@ export default function RegistrationForm() {
                                                         </div>
                                                     </div>
                                                     <div>
+                                                        <p className="text-[10px] text-slate-500 uppercase tracking-widest font-bold mb-1">Jenis Kelamin</p>
+                                                        <p className="text-xs font-bold text-blue-600 bg-blue-50 px-2 py-1 rounded w-fit">{formData.jenisKelamin}</p>
+                                                    </div>
+                                                    <div>
                                                         <p className="text-[10px] text-slate-500 uppercase tracking-widest font-bold mb-1">Alamat Domisili</p>
                                                         <p className="text-xs text-slate-600 leading-relaxed italic pr-2">{formData.alamat_saat_ini}</p>
                                                     </div>
@@ -838,7 +1045,7 @@ export default function RegistrationForm() {
                                                                     <div key={i} className="flex justify-between items-center text-xs p-2 bg-slate-50 rounded border border-slate-100">
                                                                         <div className="truncate">
                                                                             <span className="font-bold text-slate-700 block truncate">{p.nama}</span>
-                                                                            <span className="text-[10px] text-slate-500">{p.hubungan}</span>
+                                                                            <span className="text-[10px] text-slate-500">{p.hubungan} · {p.jenisKelamin}</span>
                                                                         </div>
                                                                         <CheckCircle2 size={12} className="text-green-500 shrink-0" />
                                                                     </div>
