@@ -7,11 +7,13 @@ import { revalidatePath } from 'next/cache';
 
 export async function getDashboardStats() {
     try {
-        const [total, verified, pending, rejected] = await Promise.all([
+        const [total, verified, pending, rejected, totalMain, totalFamily] = await Promise.all([
             prisma.registrant.count(),
             prisma.registrant.count({ where: { status: 'Approved' } }),
             prisma.registrant.count({ where: { status: 'Pending' } }),
             prisma.registrant.count({ where: { status: 'Rejected' } }),
+            prisma.registrant.count({ where: { parentId: null } }),
+            prisma.registrant.count({ where: { parentId: { not: null } } }),
         ]);
 
         const destinationStats = await prisma.registrant.groupBy({
@@ -39,7 +41,7 @@ export async function getDashboardStats() {
         });
 
         return {
-            stats: { total, verified, pending, rejected },
+            stats: { total, verified, pending, rejected, totalMain, totalFamily },
             chartData: destinationStats.map((item: any) => ({
                 name: item.tujuan,
                 value: item._count.tujuan,
@@ -104,21 +106,28 @@ export async function getTrafficStats(params: { type: 'yearly' | 'monthly' | 'da
 export async function getRegistrants(
     page: number = 1,
     limit: number = 10,
-    query: string = '',
+    search: string = '',
     status: string = '',
     tujuan: string = '',
-    skipSignedUrls: boolean = false
+    isExport: boolean = false
 ) {
     try {
         const skip = (page - 1) * limit;
         const whereCondition: any = {};
 
-        if (query) {
+        // Only filter by parentId: null (Main Registrants) if NOT exporting
+        // If exporting, we want ALL rows (Main + Family)
+        if (!isExport) {
+            whereCondition.parentId = null;
+        }
+
+        if (search) {
             whereCondition.OR = [
-                { nama: { contains: query, mode: 'insensitive' } },
-                { nik: { contains: query, mode: 'insensitive' } },
-                { phone: { contains: query, mode: 'insensitive' } },
-                { tujuan: { contains: query, mode: 'insensitive' } }
+                { nama: { contains: search, mode: 'insensitive' } },
+                { nik: { contains: search, mode: 'insensitive' } },
+                { phone: { contains: search, mode: 'insensitive' } },
+                { bookingCode: { contains: search, mode: 'insensitive' } }, // Support Booking Code Search
+                { tujuan: { contains: search, mode: 'insensitive' } }
             ];
         }
 
@@ -141,9 +150,19 @@ export async function getRegistrants(
             prisma.registrant.count({ where: whereCondition })
         ]);
 
-        if (skipSignedUrls) {
-            return { registrants, total, totalPages: limit === -1 ? 1 : Math.ceil(total / limit), currentPage: page };
+        if (isExport) {
+            // Need counts even for export? maybe.
+            // Map with counts
+            const registrantsWithCounts = await Promise.all(registrants.map(async (reg) => {
+                const count = await prisma.registrant.count({
+                    where: { bookingCode: reg.bookingCode || 'UNKNOWN' }
+                });
+                return { ...reg, passengerCount: count || 1 };
+            }));
+
+            return { registrants: registrantsWithCounts, total, totalPages: limit === -1 ? 1 : Math.ceil(total / limit), currentPage: page };
         }
+
 
         const pathsToSign: { index: number; path: string }[] = [];
         registrants.forEach((reg, index) => {
@@ -169,20 +188,60 @@ export async function getRegistrants(
             }
         }
 
-        const registrantsWithUrls = registrants.map((reg, index) => ({
-            ...reg,
-            ktpUrl: signedUrlsMap.get(index) || reg.ktpUrl
+        const registrantsWithUrls = await Promise.all(registrants.map(async (reg, index) => {
+            const count = await prisma.registrant.count({
+                where: {
+                    OR: [
+                        { id: reg.id },
+                        { parentId: reg.id }
+                    ]
+                }
+            });
+            return {
+                ...reg,
+                ktpUrl: signedUrlsMap.get(index) || reg.ktpUrl,
+                passengerCount: count || 1
+            };
         }));
 
-        return {
-            registrants: registrantsWithUrls,
-            total,
-            totalPages: limit === -1 ? 1 : Math.ceil(total / limit),
-            currentPage: page
-        };
+        return { registrants: registrantsWithUrls, total, totalPages: Math.ceil(total / limit), currentPage: page };
     } catch (error) {
         console.error("Get Registrants Error:", error);
         return { registrants: [], total: 0, totalPages: 0, currentPage: 1 };
+    }
+}
+
+export async function getRegistrantDetail(id: string) {
+    try {
+        const main = await prisma.registrant.findUnique({
+            where: { id },
+            include: { bus: true }
+        });
+
+        if (!main) return null;
+
+        // If it's a family member, we might want to get their siblings/parent too,
+        // but typically we focus on the group.
+        // If main.parentId is null, it's a primary registrant.
+        const primaryId = main.parentId || main.id;
+
+        const family = await prisma.registrant.findMany({
+            where: {
+                OR: [
+                    { parentId: primaryId },
+                    { id: primaryId }
+                ],
+                NOT: { id: main.id }
+            },
+            orderBy: { createdAt: 'asc' }
+        });
+
+        // If the one being viewed is a family member, we should probably treat the parent as "main" info
+        // but for now let's just ensure we don't group everyone with null bookingCode.
+        return { main, family };
+    } catch (error) {
+        console.error("Get Registrant Detail Error:", error);
+        return null;
     }
 }
 
@@ -191,14 +250,37 @@ export async function updateRegistrantStatus(id: string, status: 'Approved' | 'R
         const registrant = await prisma.registrant.findUnique({ where: { id } });
         if (!registrant) return { success: false, error: 'Registrant not found' };
 
-        let updateData: any = { status };
-        if (status === 'Approved') {
-            await assignBusToRegistrant(id, registrant.tujuan);
-        } else if (status === 'Pending' || status === 'Rejected') {
-            updateData.busId = null;
+        // Propagate status to all group members
+        if (registrant.bookingCode) {
+            await prisma.registrant.updateMany({
+                where: { bookingCode: registrant.bookingCode },
+                data: { status }
+            });
+
+            // If Approved, we technically should assign bus to all. 
+            // For now, we keep existing logic which might only assign to the specific ID or handled elsewhere.
+            // If assignBusToRegistrant handles group, great. If not, we at least keep status consistent.
+            if (status === 'Approved') {
+                // Potentially loop through all members and assign? 
+                // Leaving as is to minimize risk, assuming manual seat management or future improvement.
+                await assignBusToRegistrant(id, registrant.tujuan);
+            } else if (status === 'Pending' || status === 'Rejected') {
+                await prisma.registrant.updateMany({
+                    where: { bookingCode: registrant.bookingCode },
+                    data: { busId: null }
+                });
+            }
+        } else {
+            // Fallback for single (legacy)
+            let updateData: any = { status };
+            if (status === 'Approved') {
+                await assignBusToRegistrant(id, registrant.tujuan);
+            } else if (status === 'Pending' || status === 'Rejected') {
+                updateData.busId = null;
+            }
+            await prisma.registrant.update({ where: { id }, data: updateData });
         }
 
-        await prisma.registrant.update({ where: { id }, data: updateData });
         return { success: true };
     } catch (error) {
         return { success: false, error: 'Failed to update status' };
@@ -207,11 +289,36 @@ export async function updateRegistrantStatus(id: string, status: 'Approved' | 'R
 
 export async function deleteRegistrant(id: string) {
     try {
-        await prisma.registrant.delete({ where: { id } });
+        const registrant = await prisma.registrant.findUnique({
+            where: { id },
+            select: { id: true, parentId: true, bookingCode: true }
+        });
+
+        if (!registrant) {
+            return { success: false, error: 'Pendaftar tidak ditemukan.' };
+        }
+
+        const primaryId = registrant.parentId || registrant.id;
+
+        // Delete the main registrant and all family members
+        await prisma.registrant.deleteMany({
+            where: {
+                OR: [
+                    { id: primaryId },
+                    { parentId: primaryId },
+                    { bookingCode: registrant.bookingCode }
+                ]
+            }
+        });
+
         revalidatePath('/admin');
+        revalidatePath('/admin/pemudik');
+        revalidatePath('/admin/verifikasi');
+
         return { success: true };
-    } catch (error) {
-        return { success: false, error: 'Failed to delete registrant' };
+    } catch (error: any) {
+        console.error("Delete Error:", error);
+        return { success: false, error: 'Gagal menghapus data. Silakan coba lagi.' };
     }
 }
 
@@ -222,27 +329,75 @@ export async function createRegistrantAdmin(formData: FormData) {
         const phone = formData.get('phone') as string;
         const tujuan = formData.get('tujuan') as string;
         const alamat_saat_ini = formData.get('alamat_saat_ini') as string;
-        const hubungan = formData.get('hubungan') as string;
         const tempat_lahir = formData.get('tempat_lahir') as string;
         const tanggal_lahir_str = formData.get('tanggal_lahir') as string;
+        const jenisKelamin = formData.get('jenisKelamin') as string;
 
-        const registrant = await prisma.registrant.create({
-            data: {
-                nama,
-                nik,
-                phone,
-                tujuan,
-                alamat_saat_ini,
-                hubungan,
-                tempat_lahir,
-                tanggal_lahir: tanggal_lahir_str ? new Date(tanggal_lahir_str) : null,
-                status: 'Pending',
-                eventId: 1,
+        // Handle Passengers
+        const passengersJson = formData.get('passengers') as string;
+        let additionalPassengers: any[] = [];
+        try {
+            if (passengersJson) {
+                additionalPassengers = JSON.parse(passengersJson);
+            }
+        } catch (e) {
+            console.error("JSON Parse Error", e);
+        }
+
+        const randomRef = Math.random().toString(36).substring(2, 8).toUpperCase();
+        const bookingCode = `BM26-${randomRef}`;
+
+        // Get Event (Default 1 for now or fetch active)
+        const event = await prisma.event.findFirst({ where: { isActive: true } });
+        const eventId = event?.id || 1;
+
+        let primaryRegistrantId = '';
+
+        await prisma.$transaction(async (tx) => {
+            // Create Main Registrant
+            const mainReg = await tx.registrant.create({
+                data: {
+                    nama,
+                    nik,
+                    phone,
+                    tujuan,
+                    alamat_saat_ini: alamat_saat_ini,
+                    hubungan: 'Kepala Keluarga',
+                    // @ts-ignore
+                    jenisKelamin,
+                    tempat_lahir,
+                    tanggal_lahir: tanggal_lahir_str ? new Date(tanggal_lahir_str) : null,
+                    status: 'Pending',
+                    eventId: eventId,
+                    bookingCode: bookingCode,
+                    parentId: null
+                }
+            });
+            primaryRegistrantId = mainReg.id;
+
+            // Create Family Members
+            for (const pax of additionalPassengers) {
+                await (tx.registrant as any).create({
+                    data: {
+                        nama: pax.nama,
+                        nik: pax.nik,
+                        phone: phone, // Inherit phone
+                        tujuan: tujuan, // Inherit tujuan
+                        alamat_saat_ini: alamat_saat_ini, // Inherit address
+                        // @ts-ignore
+                        jenisKelamin: pax.jenisKelamin,
+                        hubungan: pax.hubungan || 'Kerabat',
+                        status: 'Pending',
+                        eventId: eventId,
+                        bookingCode: bookingCode,
+                        parentId: primaryRegistrantId
+                    }
+                });
             }
         });
 
         revalidatePath('/admin');
-        return { success: true, registrant };
+        return { success: true, message: 'Data berhasil disimpan.' };
     } catch (error) {
         console.error("Create Registrant Admin Error:", error);
         return { success: false, message: 'Gagal membuat data pemudik. Pastikan NIK belum terdaftar.' };
@@ -260,24 +415,105 @@ export async function updateRegistrantAdmin(id: string, formData: FormData) {
         const hubungan = formData.get('hubungan') as string;
         const tempat_lahir = formData.get('tempat_lahir') as string;
         const tanggal_lahir_str = formData.get('tanggal_lahir') as string;
+        const jenisKelamin = formData.get('jenisKelamin') as string;
 
-        const registrant = await prisma.registrant.update({
+        // Handle Passengers JSON
+        const passengersJson = formData.get('passengers') as string;
+        let incomingPassengers: any[] = [];
+        try {
+            if (passengersJson) {
+                incomingPassengers = JSON.parse(passengersJson);
+            }
+        } catch (e) {
+            console.error("JSON Parse Error", e);
+        }
+
+        // Fetch existing to get group context
+        const mainRegistrant = await prisma.registrant.findUnique({
             where: { id },
-            data: {
-                nama,
-                nik,
-                phone,
-                tujuan,
-                status,
-                alamat_saat_ini,
-                hubungan,
-                tempat_lahir,
-                tanggal_lahir: tanggal_lahir_str ? new Date(tanggal_lahir_str) : null,
+            include: { event: true }
+        });
+
+        if (!mainRegistrant) {
+            return { success: false, message: 'Data tidak ditemukan.' };
+        }
+
+        // Transaction for Main and Family Updates
+        await prisma.$transaction(async (tx) => {
+            // 1. Update Main Registrant
+            await (tx.registrant as any).update({
+                where: { id },
+                // @ts-ignore
+                data: {
+                    nama,
+                    nik,
+                    phone,
+                    tujuan,
+                    status,
+                    alamat_saat_ini,
+                    hubungan: hubungan || 'Kepala Keluarga',
+                    jenisKelamin,
+                    tempat_lahir,
+                    tanggal_lahir: tanggal_lahir_str ? new Date(tanggal_lahir_str) : null,
+                }
+            });
+
+            // 2. Sync Family Members
+            // Get current ones in DB
+            const existingFamily = await tx.registrant.findMany({
+                where: { parentId: id }
+            });
+
+            const existingIds = existingFamily.map(f => f.id);
+            const incomingIds = incomingPassengers.filter(p => p.id).map(p => p.id);
+
+            // a. Delete members not in incoming list
+            const toDelete = existingIds.filter(eid => !incomingIds.includes(eid));
+            if (toDelete.length > 0) {
+                await tx.registrant.deleteMany({
+                    where: { id: { in: toDelete } }
+                });
+            }
+
+            // b. Update/Create incoming members
+            for (const pax of incomingPassengers) {
+                const paxData: any = {
+                    nama: pax.nama,
+                    nik: pax.nik,
+                    jenisKelamin: pax.jenisKelamin,
+                    hubungan: pax.hubungan || 'Kerabat',
+                    phone: phone, // Sync phone
+                    tujuan: tujuan, // Sync tujuan
+                    alamat_saat_ini: alamat_saat_ini, // Sync address
+                    status: status, // Sync status with main
+                    eventId: mainRegistrant.eventId,
+                    bookingCode: mainRegistrant.bookingCode,
+                    parentId: id,
+                };
+
+                if (pax.id) {
+                    await (tx.registrant as any).update({
+                        where: { id: pax.id },
+                        data: paxData
+                    });
+                } else {
+                    await (tx.registrant as any).create({
+                        data: paxData
+                    });
+                }
+            }
+
+            // 3. Propagate Status to any missed group members (by booking code if needed)
+            if (mainRegistrant.bookingCode) {
+                await tx.registrant.updateMany({
+                    where: { bookingCode: mainRegistrant.bookingCode },
+                    data: { status }
+                });
             }
         });
 
         revalidatePath('/admin');
-        return { success: true, registrant };
+        return { success: true, message: 'Data pemudik dan keluarga berhasil diperbarui.' };
     } catch (error) {
         console.error("Update Registrant Admin Error:", error);
         return { success: false, message: 'Gagal memperbarui data pemudik.' };

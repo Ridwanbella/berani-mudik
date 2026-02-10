@@ -26,7 +26,7 @@ const SIDEBAR_CONFIG = [
     {
         title: 'Manajemen',
         items: [
-            { label: 'Pemudik', href: '/admin/pemudik', icon: Users },
+            { label: 'Pemudik', href: '/admin/data-pemudik', icon: Users },
             { label: 'Armada', href: '/admin/armada', icon: Bus },
             { label: 'Kuota', href: '/admin/kuota', icon: PieChart },
             { label: 'Verifikasi', href: '/admin/verifikasi', icon: CheckCircle2 },

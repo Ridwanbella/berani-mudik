@@ -13,6 +13,7 @@ const registerSchema = z.object({
     phone: z.string().min(10, "Nomor WhatsApp aktif"),
     tujuan: z.string().min(1, "Pilih tujuan mudik"),
     alamat_saat_ini: z.string().min(10, "Alamat domisili min. 10 karakter"),
+    jenisKelamin: z.enum(["Laki-laki", "Perempuan"], { message: "Pilih jenis kelamin" }),
     syaratOk: z.boolean().refine(val => val === true, { message: "Wajib menyetujui syarat & ketentuan" }),
 });
 
@@ -77,6 +78,7 @@ export async function submitRegistration(prevState: any, formData: FormData) {
         nama: formData.get('nama')?.toString().trim(),
         tempat_lahir: formData.get('tempat_lahir')?.toString().trim(),
         tanggal_lahir: formData.get('tanggal_lahir')?.toString().trim(),
+        jenisKelamin: formData.get('jenisKelamin')?.toString().trim(),
         phone: formData.get('phone')?.toString().trim(),
         tujuan: formData.get('tujuan')?.toString().trim(),
         alamat_saat_ini: formData.get('alamat_saat_ini')?.toString().trim(),
@@ -97,7 +99,7 @@ export async function submitRegistration(prevState: any, formData: FormData) {
         };
     }
 
-    const { nik, nama, tempat_lahir, tanggal_lahir, phone, tujuan, alamat_saat_ini } = validation.data;
+    const { nik, nama, tempat_lahir, tanggal_lahir, jenisKelamin, phone, tujuan, alamat_saat_ini } = validation.data;
     const eventIdInput = rawData.eventId ? parseInt(rawData.eventId.toString()) : null;
 
     // 2. Parse Additional Passengers
@@ -112,7 +114,7 @@ export async function submitRegistration(prevState: any, formData: FormData) {
 
     // 3. Combine & Internal Duplication Check
     const allPassengers = [
-        { nik, nama, isMain: true, hubungan: "Kepala Keluarga" },
+        { nik, nama, jenisKelamin, isMain: true, hubungan: "Kepala Keluarga" },
         ...additionalPassengers.map(p => ({ ...p, isMain: false }))
     ];
 
@@ -213,6 +215,7 @@ export async function submitRegistration(prevState: any, formData: FormData) {
                 const data: any = {
                     nik: pax.nik,
                     nama: pax.nama,
+                    jenisKelamin: pax.jenisKelamin,
                     phone: phone,
                     tujuan: tujuan,
                     eventId: activeEvent!.id, // Non-null because of check above

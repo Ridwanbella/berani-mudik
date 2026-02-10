@@ -41,7 +41,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     const getPageTitle = () => {
         const routes: Record<string, string> = {
             '/admin/dashboard': 'Dashboard Overview',
-            '/admin/pemudik': 'Data Pendaftar Pemudik',
+            '/admin/data-pemudik': 'Data Pendaftar Pemudik',
             '/admin/armada': 'Manajemen Armada Bus',
             '/admin/kuota': 'Pengaturan Kuota',
             '/admin/verifikasi': 'Panel Verifikasi',
