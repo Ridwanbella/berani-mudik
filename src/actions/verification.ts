@@ -34,6 +34,8 @@ export async function verifyRegistrant(id: string, status: 'Approved' | 'Rejecte
 
         // 2. Handle REJECTED flow
         if (status === 'Rejected') {
+            const affectedBusId = mainRegistrant.busId;
+
             await prisma.registrant.updateMany({
                 where: {
                     OR: [
@@ -52,8 +54,30 @@ export async function verifyRegistrant(id: string, status: 'Approved' | 'Rejecte
                     rejectionReason: rejectionReason || 'Data tidak sesuai ketentuan.'
                 }
             });
+
+            // 🔄 If they had a bus, potentially free it up
+            if (affectedBusId) {
+                const bus = await prisma.bus.findUnique({
+                    where: { id: affectedBusId },
+                    include: {
+                        registrants: { where: { status: 'Approved' } }
+                    }
+                });
+
+                if (bus && bus.status === 'Penuh' && bus.registrants.length < bus.seats) {
+                    await prisma.bus.update({
+                        where: { id: bus.id },
+                        data: { status: 'Aktif' }
+                    });
+                }
+
+                // Trigger waiting list for this destination
+                // (Optional but good: await processWaitingRegistrants(bus.destinationId))
+            }
+
             revalidatePath('/admin/verifikasi');
             revalidatePath('/admin/data-pemudik');
+            revalidatePath('/admin/armada');
             return { success: true, message: 'Pendaftaran telah ditolak dengan alasan.' };
         }
 
@@ -68,77 +92,97 @@ export async function verifyRegistrant(id: string, status: 'Approved' | 'Rejecte
                 throw new Error(`Tujuan "${mainRegistrant.tujuan}" tidak ditemukan.`);
             }
 
-            // Find available bus for this destination
+            // Find available bus for this destination (ONLY Aktif buses)
             const buses = await tx.bus.findMany({
-                where: { destinationId: destination.id },
+                where: {
+                    destinationId: destination.id,
+                    status: 'Aktif'
+                },
                 include: {
-                    _count: {
-                        select: { registrants: { where: { status: 'Approved' } } }
+                    registrants: {
+                        where: { status: 'Approved' }
                     }
                 }
             });
 
-            // Filter bus that has enough remaining seats
-            const availableBus = buses.find(bus => {
-                const remainingSeats = bus.seats - bus._count.registrants;
-                return remainingSeats >= totalPassengers;
-            });
+            // Filter bus that has enough remaining seats & Sort by largest remaining (default)
+            const availableBus = buses
+                .map(bus => ({
+                    ...bus,
+                    remaining: bus.seats - bus.registrants.length
+                }))
+                .filter(bus => bus.remaining >= totalPassengers)
+                .sort((a, b) => b.remaining - a.remaining)[0];
 
+            // If no bus found, we set status to "Disetujui - Menunggu Armada"
             if (!availableBus) {
+                for (const member of groupMembers) {
+                    await (tx.registrant as any).update({
+                        where: { id: member.id },
+                        data: {
+                            status: 'Disetujui - Menunggu Armada',
+                            busId: null,
+                            seatNumber: null,
+                            ticketCode: null
+                        }
+                    });
+                }
                 return {
-                    success: false,
-                    error: 'Armada penuh atau tidak tersedia. Silakan tambah armada atau pilih bus lain.'
+                    success: true,
+                    message: 'Pendaftaran disetujui. Saat ini belum ada bus yang tersedia untuk rombongan ini, pemudik masuk dalam antrean armada.',
+                    data: {
+                        status: 'Waiting',
+                        totalPassengers
+                    }
                 };
             }
 
-            // Generate Ticket Codes and Seat Numbers
-            // Simple seat numbering: find the highest seat number currently used in this bus
-            const assignedRegistrants = await tx.registrant.findMany({
+            // Generate Ticket Codes and Seat Numbers for available bus
+            const currentBusRegistrants = await tx.registrant.findMany({
                 where: {
                     busId: availableBus.id,
-                    status: 'Approved',
-                    // @ts-ignore
-                    seatNumber: { not: null }
-                },
-                // @ts-ignore
-                select: { seatNumber: true }
+                    status: 'Approved'
+                }
             });
 
-            // Convert seat numbers to numeric array to find the max
-            const usedSeats = assignedRegistrants
-                .map(r => {
-                    // @ts-ignore
-                    return parseInt(r.seatNumber || '0');
-                })
-                .filter(n => !isNaN(n));
+            const usedSeatNumbers = currentBusRegistrants
+                .map(r => parseInt((r as any).seatNumber || '0'))
+                .filter(n => n > 0);
 
-            let lastSeat = usedSeats.length > 0 ? Math.max(...usedSeats) : 0;
+            let lastSeat = usedSeatNumbers.length > 0 ? Math.max(...usedSeatNumbers) : 0;
 
             // Update all members
             for (let i = 0; i < groupMembers.length; i++) {
                 const member = groupMembers[i];
                 const seatNo = lastSeat + i + 1;
-                const ticketCode = `TKT-${mainRegistrant.bookingCode}-${seatNo}`;
+                const ticketCode = `TKT-${availableBus.nopol.replace(/\s/g, '')}-${mainRegistrant.bookingCode}-${seatNo}`;
 
-                await tx.registrant.update({
+                await (tx.registrant as any).update({
                     where: { id: member.id },
                     data: {
                         status: 'Approved',
                         busId: availableBus.id,
-                        // @ts-ignore
                         seatNumber: seatNo.toString(),
-                        // @ts-ignore
                         ticketCode: ticketCode,
-                        // @ts-ignore
-                        rejectionReason: null // Clear any previous rejection reason
+                        rejectionReason: null
                     }
+                });
+            }
+
+            // Update bus status if now full
+            const finalCount = availableBus.registrants.length + totalPassengers;
+            if (finalCount >= availableBus.seats) {
+                await tx.bus.update({
+                    where: { id: availableBus.id },
+                    data: { status: 'Penuh' }
                 });
             }
 
             return {
                 success: true,
-                message: 'Pendaftaran berhasil disetujui.',
+                message: 'Pendaftaran berhasil disetujui dan dialokasikan ke armada.',
                 data: {
+                    status: 'Approved',
                     busName: availableBus.name,
                     nopol: availableBus.nopol,
                     totalPassengers
@@ -149,7 +193,8 @@ export async function verifyRegistrant(id: string, status: 'Approved' | 'Rejecte
     } catch (error: any) {
         console.error("Verification Error:", error);
         return { success: false, error: error.message || 'Gagal melakukan verifikasi.' };
-    } finally {
+    }
+    finally {
         revalidatePath('/admin/verifikasi');
         revalidatePath('/admin/data-pemudik');
         revalidatePath('/admin');

@@ -1,8 +1,15 @@
-'use client';
+import QuotaManager from '@/app/admin/components/QuotaManager';
+import ArmadaManager from '@/app/admin/components/ArmadaManager';
+import { getArmadasAdmin } from '@/actions/armada';
+import { getEventsAdmin } from '@/actions/quota';
 
-import React from 'react';
-import BusManager from '../components/BusManager';
+export default async function ArmadaPage() {
+    const armadas = await getArmadasAdmin();
+    const events = await getEventsAdmin();
 
-export default function ArmadaPage() {
-    return <BusManager />;
+    return (
+        <div className="p-4 md:p-8">
+            <ArmadaManager initialArmadas={armadas} events={events} />
+        </div>
+    );
 }

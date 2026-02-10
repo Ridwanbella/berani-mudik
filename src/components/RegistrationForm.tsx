@@ -895,8 +895,10 @@ export default function RegistrationForm() {
                                                         if (!dest) return null;
                                                         const total = dest.quota;
                                                         const used = dest.used || 0;
+                                                        const groupSize = 1 + passengers.length;
                                                         const remaining = total - used;
                                                         const percentage = (used / total) * 100;
+                                                        const canFit = remaining >= groupSize;
                                                         const isFull = remaining <= 0;
 
                                                         return (
@@ -905,17 +907,26 @@ export default function RegistrationForm() {
                                                                     <div className="space-y-1">
                                                                         <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wide">Status Kuota</p>
                                                                         <div className="flex items-center gap-1.5">
-                                                                            <div className={`w-2 h-2 rounded-full ${isFull ? 'bg-red-500 animate-pulse' : 'bg-green-500'}`} />
-                                                                            <span className={`text-xs font-bold ${isFull ? 'text-red-600' : 'text-slate-900'}`}>
-                                                                                {isFull ? 'Penuh' : 'Tersedia'}
+                                                                            <div className={`w-2 h-2 rounded-full ${!canFit ? 'bg-red-500 animate-pulse' : 'bg-green-500'}`} />
+                                                                            <span className={`text-xs font-bold ${!canFit ? 'text-red-600' : 'text-slate-900'}`}>
+                                                                                {isFull ? 'Kuota Habis' : !canFit ? 'Kuota Tidak Cukup' : 'Tersedia'}
                                                                             </span>
                                                                         </div>
                                                                     </div>
                                                                     <div className="text-right space-y-0.5">
                                                                         <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wide">Sisa Kursi</p>
-                                                                        <p className="text-xs font-bold text-blue-600">{remaining} <span className="text-[10px] text-slate-400 font-medium">/ {total}</span></p>
+                                                                        <p className="text-xs font-bold text-blue-600">
+                                                                            {remaining} <span className="text-[10px] text-slate-400 font-medium">/ {total}</span>
+                                                                        </p>
                                                                     </div>
                                                                 </div>
+
+                                                                {!canFit && !isFull && (
+                                                                    <div className="mt-2 text-[10px] text-red-500 font-bold bg-red-50 p-2 rounded-lg border border-red-100 flex items-center gap-2">
+                                                                        <AlertCircle size={12} />
+                                                                        Sisa kuota ({remaining}) tidak cukup untuk {groupSize} orang.
+                                                                    </div>
+                                                                )}
 
                                                                 <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden mt-2.5 mb-1">
                                                                     <motion.div
@@ -946,10 +957,15 @@ export default function RegistrationForm() {
                                         <button
                                             type="button"
                                             onClick={nextStep}
-                                            disabled={!formData.tujuan || (activeEvent?.destinations.find((d: any) => d.name === formData.tujuan)?.quota - (activeEvent?.destinations.find((d: any) => d.name === formData.tujuan)?.used || 0)) <= 0}
-                                            className={`flex-[2] bg-slate-900 text-white font-bold py-2.5 rounded-lg shadow-sm hover:bg-black transition-all text-[10px] uppercase tracking-widest flex items-center justify-center gap-2 ${(!formData.tujuan || (activeEvent?.destinations.find((d: any) => d.name === formData.tujuan)?.quota - (activeEvent?.destinations.find((d: any) => d.name === formData.tujuan)?.used || 0)) <= 0) ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                            disabled={(() => {
+                                                const dest = activeEvent?.destinations.find((d: any) => d.name === formData.tujuan);
+                                                if (!dest) return true;
+                                                const groupSize = 1 + passengers.length;
+                                                return (dest.quota - (dest.used || 0)) < groupSize;
+                                            })()}
+                                            className={`flex-[2] bg-slate-900 text-white font-bold py-2.5 rounded-lg shadow-sm hover:bg-black transition-all text-[10px] uppercase tracking-widest flex items-center justify-center gap-2 ${(!formData.tujuan || (activeEvent?.destinations.find((d: any) => d.name === formData.tujuan)?.quota - (activeEvent?.destinations.find((d: any) => d.name === formData.tujuan)?.used || 0)) < (1 + passengers.length)) ? 'opacity-50 cursor-not-allowed' : ''}`}
                                         >
-                                            Lanjutkan <ArrowRight size={13} />
+                                            Pilih Metode <ArrowRight size={13} />
                                         </button>
                                     </div>
                                 </motion.div>

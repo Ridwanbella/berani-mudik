@@ -1,5 +1,6 @@
 generator client {
   provider = "prisma-client-js"
+  output   = "../src/generated/client"
 }
 
 datasource db {
@@ -8,19 +9,18 @@ datasource db {
   directUrl = env("DIRECT_URL")
 }
 
-
 model Event {
-  id           Int           @id @default(autoincrement())
-  name         String
-  startDate    DateTime
-  endDate      DateTime
-  departureDate DateTime?
+  id                   Int           @id @default(autoincrement())
+  name                 String
+  startDate            DateTime
+  endDate              DateTime
+  isActive             Boolean       @default(false)
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
   cancellationDeadline DateTime?
-  isActive     Boolean       @default(false)
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
-  destinations Destination[]
-  registrants  Registrant[]
+  departureDate        DateTime?
+  destinations         Destination[]
+  registrants          Registrant[]
 }
 
 model Destination {
@@ -29,22 +29,40 @@ model Destination {
   quota     Int
   isOpen    Boolean  @default(true)
   eventId   Int
-  event     Event    @relation(fields: [eventId], references: [id])
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  armadas   Armada[]
   buses     Bus[]
+  event     Event    @relation(fields: [eventId], references: [id])
+}
+
+model Armada {
+  id            Int         @id @default(autoincrement())
+  name          String
+  address       String?
+  phone         String?
+  terminal      String?
+  status        Boolean     @default(true)
+  destinationId Int
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  destination   Destination @relation(fields: [destinationId], references: [id])
+  buses         Bus[]
 }
 
 model Bus {
-  id            Int         @id @default(autoincrement())
+  id            Int          @id @default(autoincrement())
   name          String
-  nopol         String      @unique
+  nopol         String       @unique
   seats         Int
   destinationId Int
-  destination   Destination @relation(fields: [destinationId], references: [id])
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  armadaId      Int
+  status        String       @default("Aktif")
+  armada        Armada       @relation(fields: [armadaId], references: [id])
+  destination   Destination  @relation(fields: [destinationId], references: [id])
   registrants   Registrant[]
-  createdAt     DateTime    @default(now())
-  updatedAt     DateTime    @updatedAt
 }
 
 model AppConfig {
@@ -54,31 +72,31 @@ model AppConfig {
 }
 
 model Registrant {
-  id        String   @id @default(cuid())
-  nik       String
-  eventId   Int      @default(1) // Temporary default for migration, needs careful handling
-  event     Event    @relation(fields: [eventId], references: [id])
-  bookingCode String? // Group Booking Code
-  nama      String
-  phone     String
-  email     String?
-  asal      String?
-  tujuan    String
-  busId     Int?
-  bus       Bus?     @relation(fields: [busId], references: [id])
-  status    String   @default("Pending") // Pending, Approved, Rejected, Reserved, Cancelled
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id              String    @id @default(cuid())
+  nik             String
+  eventId         Int       @default(1)
+  nama            String
+  phone           String
+  email           String?
+  asal            String?
+  tujuan          String
+  status          String    @default("Pending")
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
   ktpUrl          String?
+  busId           Int?
+  bookingCode     String?
   alamat_saat_ini String?
-  tempat_lahir    String?
+  hubungan        String?   @default("Kepala Keluarga")
+  parentId        String?
   tanggal_lahir   DateTime?
-  hubungan        String?  @default("Kepala Keluarga") // Hubungan dengan pendaftar utama
+  tempat_lahir    String?
+  seatNumber      String?
+  ticketCode      String?
   jenisKelamin    String?
-  seatNumber String?
-  ticketCode String?
-  parentId        String?  // ID pendaftar utama jika ini adalah anggota keluarga
   rejectionReason String?
-  
+  bus             Bus?      @relation(fields: [busId], references: [id])
+  event           Event     @relation(fields: [eventId], references: [id])
+
   @@unique([nik, eventId])
 }

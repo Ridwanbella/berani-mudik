@@ -151,18 +151,29 @@ export async function submitRegistration(prevState: any, formData: FormData) {
             };
         }
 
-        // 6. Check Quota
+        // 6. Strict Quota Check (Whole Group)
         const destination = activeEvent.destinations.find(d => d.name === tujuan);
-        let availableQuota = 0;
-        if (destination) {
-            const currentUsage = await prisma.registrant.count({
-                where: {
-                    eventId: activeEvent.id,
-                    tujuan: tujuan,
-                    status: { in: ['Approved', 'Pending'] }
-                }
-            });
-            availableQuota = destination.quota - currentUsage;
+        const totalToRegister = allPassengers.length;
+
+        if (!destination) {
+            return { success: false, message: "Tujuan tidak valid." };
+        }
+
+        const currentUsage = await prisma.registrant.count({
+            where: {
+                eventId: activeEvent.id,
+                tujuan: tujuan,
+                status: { not: 'Rejected' }
+            }
+        });
+
+        const remainingQuota = destination.quota - currentUsage;
+
+        if (remainingQuota < totalToRegister) {
+            return {
+                success: false,
+                message: `Kuota tujuan ${tujuan} telah habis atau tidak cukup untuk ${totalToRegister} orang (Sisa: ${remainingQuota}).`
+            };
         }
 
         // 7. Handle File Upload (Main Only)
@@ -203,24 +214,20 @@ export async function submitRegistration(prevState: any, formData: FormData) {
         const bookingCode = `BM26-${randomDigits}`;
 
         await prisma.$transaction(async (tx) => {
-            let usedQuotaCounter = 0;
             let primaryRegistrantId: string | undefined = undefined;
 
             const sortedPassengers = [...allPassengers].sort((a, b) => (a.isMain ? -1 : 1));
 
             for (const pax of sortedPassengers) {
-                let status = (availableQuota > usedQuotaCounter) ? 'Pending' : 'Reserved';
-                if (status === 'Pending') usedQuotaCounter++;
-
                 const data: any = {
                     nik: pax.nik,
                     nama: pax.nama,
                     jenisKelamin: pax.jenisKelamin,
                     phone: phone,
                     tujuan: tujuan,
-                    eventId: activeEvent!.id, // Non-null because of check above
+                    eventId: activeEvent!.id,
                     bookingCode: bookingCode,
-                    status: status,
+                    status: 'Pending',
                     alamat_saat_ini: alamat_saat_ini,
                     hubungan: pax.hubungan || "Kerabat",
                     parentId: pax.isMain ? null : primaryRegistrantId
