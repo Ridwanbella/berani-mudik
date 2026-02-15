@@ -78,7 +78,7 @@ model Armada {
   createdAt     DateTime    @default(now())
   updatedAt     DateTime
   
-  Destination   Destination @relation(fields: [destinationId], references: [id])
+  destination   Destination @relation(fields: [destinationId], references: [id])
   buses           Bus[]
 }
 
