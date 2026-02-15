@@ -5,13 +5,15 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import {
     Search, MapPin, Filter, Download, Eye,
     X, Users, ChevronDown, ChevronLeft,
-    ChevronRight, Loader2, RefreshCw, Edit, Trash2
+    ChevronRight, Loader2, RefreshCw, Edit, Trash2, Printer
 } from 'lucide-react';
 import { getRegistrants, deleteRegistrant } from '@/actions/dashboard';
 import RegistrantDetailModal from '../../components/RegistrantDetailModal';
 import RegistrantFormModal from '../../components/RegistrantFormModal';
 import DeleteConfirmationModal from '../../components/DeleteConfirmationModal';
 import { motion, AnimatePresence } from 'framer-motion';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
 
 const DESTINATIONS = [
     'Kabupaten Donggala',
@@ -48,6 +50,7 @@ export default function PemudikTable({ initialData, currentPage, totalPages, tot
     const [registrants, setRegistrants] = useState(initialData);
     const [loading, setLoading] = useState(false);
     const [isExporting, setIsExporting] = useState(false);
+    const [isPrinting, setIsPrinting] = useState(false);
     const [detailModalId, setDetailModalId] = useState<string | null>(null);
     const [editRegistrant, setEditRegistrant] = useState<any | null>(null);
     const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -108,7 +111,7 @@ export default function PemudikTable({ initialData, currentPage, totalPages, tot
         router.refresh();
     };
 
-    // Export Logic
+    // Export CSV Logic
     const handleExport = async () => {
         setIsExporting(true);
         try {
@@ -145,6 +148,70 @@ export default function PemudikTable({ initialData, currentPage, totalPages, tot
             console.error("Export failed", error);
         } finally {
             setIsExporting(false);
+        }
+    };
+
+    // Export PDF Logic
+    const handleExportPDF = async () => {
+        setIsPrinting(true);
+        try {
+            // Fetch ALL data matching filters (page 1, limit -1)
+            const res = await getRegistrants(1, -1, search, status, tujuan, true);
+
+            if (res.registrants && res.registrants.length > 0) {
+                const doc = new jsPDF('l', 'mm', 'a4'); // Landscape for more columns
+
+                // Title
+                doc.setFontSize(18);
+                doc.text('Laporan Data Pemudik', 14, 20);
+                doc.setFontSize(10);
+                doc.text(`Dicetak pada: ${new Date().toLocaleString('id-ID')}`, 14, 28);
+
+                // Filter Info
+                let filterText = 'Filter: ';
+                if (status !== 'All') filterText += `Status ${status}, `;
+                if (tujuan !== 'All') filterText += `Tujuan ${tujuan}, `;
+                if (search) filterText += `Pencarian "${search}"`;
+                if (filterText === 'Filter: ') filterText += 'Semua Data';
+
+                doc.text(filterText, 14, 34);
+
+                const tableBody = res.registrants.map((r: any, index: number) => [
+                    index + 1,
+                    r.bookingCode,
+                    r.nik,
+                    r.nama,
+                    r.hubungan || 'KK',
+                    r.tujuan,
+                    r.status,
+                    r.passengerCount || 1
+                ]);
+
+                autoTable(doc, {
+                    startY: 40,
+                    head: [['No', 'Kode Booking', 'NIK', 'Nama', 'Hubungan', 'Tujuan', 'Status', 'Jml']],
+                    body: tableBody,
+                    theme: 'grid',
+                    headStyles: { fillColor: [41, 128, 185], textColor: 255 },
+                    styles: { fontSize: 8, cellPadding: 2 },
+                    columnStyles: {
+                        0: { cellWidth: 10, halign: 'center' },
+                        1: { cellWidth: 25, fontStyle: 'bold' },
+                        2: { cellWidth: 30 }, // NIK
+                        5: { cellWidth: 40 }, // Tujuan
+                        7: { cellWidth: 10, halign: 'center' } // Jumlah
+                    }
+                });
+
+                doc.save(`laporan-pemudik-${new Date().toISOString().split('T')[0]}.pdf`);
+            } else {
+                alert("Tidak ada data untuk dicetak.");
+            }
+        } catch (error) {
+            console.error("PDF Export failed", error);
+            alert("Gagal mencetak PDF.");
+        } finally {
+            setIsPrinting(false);
         }
     };
 
@@ -274,12 +341,22 @@ export default function PemudikTable({ initialData, currentPage, totalPages, tot
                             </button>
 
                             <button
+                                onClick={handleExportPDF}
+                                disabled={isPrinting}
+                                className="px-5 py-2.5 bg-slate-100 text-slate-600 rounded-2xl text-[11px] font-black uppercase tracking-widest hover:bg-slate-200 transition-all disabled:opacity-50 flex items-center gap-2"
+                                title="Cetak PDF"
+                            >
+                                {isPrinting ? <Loader2 size={14} className="animate-spin" /> : <Printer size={14} />}
+                                <span className="hidden lg:inline">Cetak</span>
+                            </button>
+
+                            <button
                                 onClick={handleExport}
                                 disabled={isExporting}
                                 className="px-5 py-2.5 bg-slate-900 text-white rounded-2xl text-[11px] font-black uppercase tracking-widest hover:bg-black transition-all disabled:opacity-50 flex items-center gap-2 shadow-lg shadow-slate-900/10"
                             >
                                 {isExporting ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
-                                <span className="hidden lg:inline">Export</span>
+                                <span className="hidden lg:inline">CSV</span>
                             </button>
                         </div>
                     </div>

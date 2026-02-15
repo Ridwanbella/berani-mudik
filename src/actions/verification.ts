@@ -92,27 +92,66 @@ export async function verifyRegistrant(id: string, status: 'Approved' | 'Rejecte
                 throw new Error(`Tujuan "${mainRegistrant.tujuan}" tidak ditemukan.`);
             }
 
-            // Find available bus for this destination (ONLY Aktif buses)
-            const buses = await tx.bus.findMany({
-                where: {
-                    destinationId: destination.id,
-                    status: 'Aktif'
-                },
+            // 3.1 Try to find bus assigned to the ROUTE first (Priority)
+            const registrantValues = await tx.registrant.findUnique({
+                where: { id: mainRegistrant.id },
                 include: {
-                    registrants: {
-                        where: { status: 'Approved' }
+                    segments: {
+                        include: {
+                            route: { include: { bus: true } }
+                        }
                     }
                 }
             });
 
-            // Filter bus that has enough remaining seats & Sort by largest remaining (default)
-            const availableBus = buses
-                .map(bus => ({
-                    ...bus,
-                    remaining: bus.seats - bus.registrants.length
-                }))
-                .filter(bus => bus.remaining >= totalPassengers)
-                .sort((a, b) => b.remaining - a.remaining)[0];
+            let availableBus = null;
+            let buses: any[] = [];
+
+            // Check if route has a specific bus assigned
+            const routeBus = registrantValues?.segments[0]?.route?.bus;
+
+            if (routeBus) {
+                console.log(`[VERIF] Route has specific bus assigned: ${routeBus.name}`);
+                // Use this bus directly
+                const busWithCount = await tx.bus.findUnique({
+                    where: { id: routeBus.id },
+                    include: {
+                        _count: {
+                            select: { registrants: { where: { status: 'Approved' } } }
+                        }
+                    }
+                });
+                if (busWithCount) {
+                    buses = [busWithCount];
+                }
+            } else {
+                // Fallback: Find available bus for this destination (Pool)
+                buses = await tx.bus.findMany({
+                    where: { destinationId: destination.id },
+                    include: {
+                        _count: {
+                            select: { registrants: { where: { status: 'Approved' } } }
+                        }
+                    }
+                });
+            }
+
+            console.log(`[VERIF] Destination: ${destination.name} (ID: ${destination.id})`);
+            console.log(`[VERIF] Found ${buses.length} buses candidates.`);
+
+            if (buses.length === 0) {
+                return {
+                    success: false,
+                    error: `Tidak ada armada bus yang ditemukan untuk tujuan ${destination.name}. Silakan tambahkan armada terlebih dahulu di menu Armada.`
+                };
+            }
+
+            // Filter bus that has enough remaining seats
+            availableBus = buses.find(bus => {
+                const remainingSeats = bus.seats - bus._count.registrants;
+                console.log(`[VERIF] Bus ${bus.name} (${bus.nopol}): Seats ${bus.seats}, Used ${bus._count.registrants}, Remaining ${remainingSeats}, Compairing to Needs ${totalPassengers}`);
+                return remainingSeats >= totalPassengers;
+            });
 
             // If no bus found, we set status to "Disetujui - Menunggu Armada"
             if (!availableBus) {

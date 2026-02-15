@@ -3,13 +3,17 @@
 import { prisma } from '@/lib/prisma';
 import { revalidatePath } from 'next/cache';
 
-export async function getBuses(destinationId?: number) {
+export async function getBuses(destinationId?: number, transportGroupId?: number) {
     try {
-        const where = destinationId ? { destinationId } : {};
+        const where: any = {};
+        if (destinationId) where.destinationId = destinationId;
+        if (transportGroupId) where.transportGroupId = transportGroupId;
+
         const buses = await prisma.bus.findMany({
             where,
             include: {
                 destination: true,
+                transportGroup: true,
                 _count: {
                     select: { registrants: true }
                 }
