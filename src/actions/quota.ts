@@ -26,8 +26,8 @@ export async function createEvent(prevState: any, formData: FormData) {
             name: formData.get('name'),
             startDate: formData.get('startDate'),
             endDate: formData.get('endDate'),
-            cancellationDeadline: formData.get('cancellationDeadline'),
-            departureDate: formData.get('departureDate'),
+            cancellationDeadline: formData.get('cancellationDeadline') || undefined,
+            departureDate: formData.get('departureDate') || undefined,
             isActive: formData.get('isActive') === 'on'
         };
 

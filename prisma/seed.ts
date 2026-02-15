@@ -86,7 +86,6 @@ async function main() {
                     nama: `${firstName} ${lastName}`,
                     phone: `08${Math.floor(Math.random() * 1000000000)}`,
                     tujuan: dest.name,
-                    kategori: 'Umum',
                     eventId: event.id,
                     status: status,
                     createdAt: createdAt,

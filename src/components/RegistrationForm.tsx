@@ -3,6 +3,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { getActiveEvent } from '@/actions/event';
 import { submitRegistration, checkNikAvailability } from '@/actions/register';
+import { getLocations, getRoutes, findRoutesAction } from '@/actions/route';
+import { getTripLines } from '@/actions/tripline';
 import Link from 'next/link';
 import {
     User,
@@ -54,6 +56,16 @@ export default function RegistrationForm() {
         syaratOk: false
     });
 
+    const [locations, setLocations] = useState<any[]>([]);
+    const [eventRoutes, setEventRoutes] = useState<any[]>([]);
+    const [originId, setOriginId] = useState<number | null>(null);
+    const [destinationId, setDestinationId] = useState<number | null>(null);
+    const [tripLines, setTripLines] = useState<any[]>([]);
+    const [routeOptions, setRouteOptions] = useState<any[]>([]);
+    const [selectedRouteIds, setSelectedRouteIds] = useState<number[]>([]);
+    const [isSearchingRoutes, setIsSearchingRoutes] = useState(false);
+    const [isWaitingListMode, setIsWaitingListMode] = useState(false);
+
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [ktpFile, setKtpFile] = useState<File | null>(null);
     const [ktpPreview, setKtpPreview] = useState<string | null>(null);
@@ -74,6 +86,17 @@ export default function RegistrationForm() {
             try {
                 const event = await getActiveEvent();
                 setActiveEvent(event);
+                if (event) {
+                    const [locs, rts, lines] = await Promise.all([
+                        getLocations(),
+                        getRoutes(event.id),
+                        getTripLines(event.id)
+                    ]);
+                    const eventLocs = locs.filter((l: any) => l.eventId === event.id);
+                    setLocations(eventLocs);
+                    setEventRoutes(rts);
+                    setTripLines(lines);
+                }
             } catch (error) {
                 console.error("Error:", error);
             } finally {
@@ -197,7 +220,10 @@ export default function RegistrationForm() {
                 if (p.nikAvailable === false) n[`pax_${i}_nik`] = p.nikError || "NIK tidak valid";
             });
         }
-        if (step === 2 && !formData.tujuan) n.tujuan = "Pilih tujuan";
+        if (step === 2) {
+            if (!formData.tujuan) n.tujuan = "Pilih rute perjalanan";
+            if (selectedRouteIds.length === 0) n.tujuan = "Pilih rute perjalanan";
+        }
         setErrors(n);
         return Object.keys(n).length === 0;
     };
@@ -218,6 +244,8 @@ export default function RegistrationForm() {
         Object.entries(formData).forEach(([k, v]) => p.append(k, k === 'syaratOk' ? (v ? 'on' : '') : v.toString()));
         if (ktpFile) p.append('ktpFile', ktpFile);
         if (activeEvent) p.append('eventId', activeEvent.id.toString());
+        if (selectedRouteIds.length > 0) p.append('routeIds', JSON.stringify(selectedRouteIds));
+        if (isWaitingListMode) p.append('isWaitingList', 'true');
         p.append('passengers', JSON.stringify(passengers.map(({ nik, nama, hubungan, jenisKelamin }) => ({
             nik,
             nama,
@@ -368,6 +396,66 @@ export default function RegistrationForm() {
             </div>
         </div>
     );
+
+    const renderRouteCard = (option: any, idx: number) => {
+        const isSelected = selectedRouteIds.length > 0 && JSON.stringify(selectedRouteIds) === JSON.stringify(option.segments.map((s: any) => s.id));
+        const totalDuration = option.totalDuration;
+        const isTransit = option.segments.length > 1;
+        const minQuota = Math.min(...option.segments.map((s: any) => s.quota));
+        const isFull = minQuota <= 0;
+        const isAlternative = option.isAlternative;
+
+        return (
+            <div
+                key={idx}
+                onClick={() => {
+                    const full = minQuota <= 0;
+                    setIsWaitingListMode(full);
+                    setSelectedRouteIds(option.segments.map((s: any) => s.id));
+                    setFormData(prev => ({ ...prev, tujuan: option.segments[option.segments.length - 1].destination.name }));
+                    setErrors(prev => { const n = { ...prev }; delete n.tujuan; return n; });
+                }}
+                className={`p-4 rounded-xl border-2 cursor-pointer transition-all relative ${isSelected ? (isWaitingListMode && isFull ? 'border-amber-500 bg-amber-50/50' : 'border-blue-500 bg-blue-50/50') : 'border-slate-100 bg-white hover:border-blue-200'} ${isAlternative ? 'border-dashed' : ''}`}
+            >
+                {isAlternative && option.lineName && (
+                    <div className="absolute -top-2.5 left-4 px-2 py-0.5 bg-slate-100 rounded text-[9px] font-bold text-slate-500 border border-slate-200 uppercase tracking-tighter">
+                        Koridor: {option.lineName}
+                    </div>
+                )}
+
+                <div className="flex justify-between items-start mb-3">
+                    <div className="flex items-center gap-2">
+                        <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded ${isTransit ? 'bg-orange-100 text-orange-600' : 'bg-green-100 text-green-600'}`}>
+                            {isTransit ? 'Transit' : 'Langsung'}
+                        </span>
+                        {isFull && <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-red-100 text-red-600">Penuh (Waiting List)</span>}
+                    </div>
+                    <div className="text-right">
+                        <span className="block text-xs text-slate-400 font-medium tracking-tighter">Estimasi</span>
+                        <span className="block text-sm font-black text-slate-900">{totalDuration ? `${Math.floor(totalDuration / 60)}j ${totalDuration % 60}m` : '-'}</span>
+                    </div>
+                </div>
+
+                <div className="space-y-2 mb-4">
+                    {option.segments.map((seg: any, i: number) => (
+                        <div key={i} className="flex items-center gap-2 text-sm text-slate-700">
+                            <div className="w-2 h-2 rounded-full bg-slate-300" />
+                            <span className="font-bold">{seg.origin.name}</span>
+                            <ArrowRight size={12} className="text-slate-400" />
+                            <span className="font-bold">{seg.destination.name}</span>
+                        </div>
+                    ))}
+                </div>
+
+                <div className="flex justify-between items-center border-t border-slate-100 pt-3">
+                    <div className="text-xs text-slate-500 font-medium">
+                        Sisa Kuota: <span className={`font-black ${minQuota < 5 ? 'text-red-500' : 'text-green-600'}`}>{minQuota} Kursi</span>
+                    </div>
+                    {isSelected && <div className={`text-white p-1 rounded-full ${isWaitingListMode && isFull ? 'bg-amber-500' : 'bg-blue-600'}`}><Check size={14} /></div>}
+                </div>
+            </div>
+        );
+    };
 
     if (isSuccess) return (
         <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
@@ -863,81 +951,130 @@ export default function RegistrationForm() {
                             )}
 
                             {step === 2 && (
-                                <motion.div key="step2" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="space-y-5">
-                                    <div className="pb-3 border-b border-slate-100">
-                                        <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                                            <Map size={14} className="text-blue-600" />
-                                            Destinasi Mudik
+                                <motion.div key="step2" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-5">
+                                    <div className="pb-4 border-b border-slate-100 bg-gradient-to-r from-blue-50/50 to-transparent -mx-5 md:-mx-6 px-5 md:px-6 py-3 rounded-t-lg">
+                                        <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                                            <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center">
+                                                <MapPin size={16} className="text-white" />
+                                            </div>
+                                            Pilih Rute Perjalanan
                                         </h3>
-                                        <p className="text-[10px] text-slate-500 mt-0.5">Pilih kota tujuan perjalanan</p>
+                                        <p className="text-[10px] text-slate-600 mt-1 ml-10">Cari rute mudik sesuai kota asal dan tujuan</p>
                                     </div>
 
-                                    <div className="space-y-3">
-                                        <div className="space-y-1.5">
-                                            <label className="text-xs font-bold text-slate-700 uppercase tracking-wide">Kota/Kabupaten Tujuan</label>
-                                            <div className="relative">
-                                                <select name="tujuan" className="w-full px-4 py-2.5 rounded-lg border border-slate-200 bg-slate-50/50 text-sm font-medium appearance-none cursor-pointer outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 transition-all pr-9" value={formData.tujuan} onChange={handleInputChange} required>
-                                                    <option value="">-- Pilih Rute --</option>
-                                                    {activeEvent?.destinations.map((d: any) => (
-                                                        <option key={d.id} value={d.name}>{d.name}</option>
-                                                    ))}
-                                                </select>
-                                                <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" size={14} />
+                                    <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                            <div>
+                                                <label className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5 block">Kota Asal</label>
+                                                <div className="relative">
+                                                    <select
+                                                        className="w-full border rounded-xl p-3 bg-slate-50 font-bold text-slate-700 text-sm outline-none focus:ring-2 focus:ring-blue-500/20"
+                                                        value={originId || ''}
+                                                        onChange={(e) => setOriginId(Number(e.target.value))}
+                                                    >
+                                                        <option value="">Pilih Asal</option>
+                                                        {(() => {
+                                                            const originIds = [...new Set(eventRoutes.map((r: any) => r.originId))];
+                                                            return locations.filter(l => originIds.includes(l.id)).map(l => <option key={l.id} value={l.id}>{l.name}</option>);
+                                                        })()}
+                                                    </select>
+                                                    <MapPin size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                                                </div>
+                                            </div>
+                                            <div>
+                                                <label className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5 block">Kota Tujuan</label>
+                                                <div className="relative">
+                                                    <select
+                                                        className="w-full border rounded-xl p-3 bg-slate-50 font-bold text-slate-700 text-sm outline-none focus:ring-2 focus:ring-blue-500/20"
+                                                        value={destinationId || ''}
+                                                        onChange={(e) => setDestinationId(Number(e.target.value))}
+                                                    >
+                                                        <option value="">Pilih Tujuan</option>
+                                                        {(() => {
+                                                            // 1. Destinations with direct routes from selected origin
+                                                            const directDestIds = eventRoutes
+                                                                .filter((r: any) => !originId || r.originId === originId)
+                                                                .map((r: any) => r.destinationId);
+
+                                                            // 2. Destinations reachable via defined corridors (TripLines)
+                                                            const corridorDestIds: number[] = [];
+                                                            if (originId) {
+                                                                tripLines.forEach(line => {
+                                                                    const originStop = line.stops?.find((s: any) => s.destinationId === originId);
+                                                                    if (originStop) {
+                                                                        line.stops?.forEach((s: any) => {
+                                                                            if (s.stopOrder > originStop.stopOrder) {
+                                                                                corridorDestIds.push(s.destinationId);
+                                                                            }
+                                                                        });
+                                                                    }
+                                                                });
+                                                            }
+
+                                                            const finalDestIds = [...new Set([...directDestIds, ...corridorDestIds])];
+                                                            return locations.filter(l => finalDestIds.includes(l.id)).map(l => <option key={l.id} value={l.id}>{l.name}</option>);
+                                                        })()}
+                                                    </select>
+                                                    <MapPin size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                                                </div>
                                             </div>
                                         </div>
 
-                                        {/* Real-time Quota Info */}
-                                        <AnimatePresence>
-                                            {formData.tujuan && (
-                                                <motion.div initial={{ opacity: 0, y: -5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -5 }} className="p-3 rounded-lg border border-slate-100 bg-white shadow-sm space-y-2.5">
-                                                    {(() => {
-                                                        const dest = activeEvent?.destinations.find((d: any) => d.name === formData.tujuan);
-                                                        if (!dest) return null;
-                                                        const total = dest.quota;
-                                                        const used = dest.used || 0;
-                                                        const remaining = total - used;
-                                                        const percentage = (used / total) * 100;
-                                                        const isFull = remaining <= 0;
-
-                                                        return (
-                                                            <>
-                                                                <div className="flex justify-between items-end">
-                                                                    <div className="space-y-1">
-                                                                        <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wide">Status Kuota</p>
-                                                                        <div className="flex items-center gap-1.5">
-                                                                            <div className={`w-2 h-2 rounded-full ${isFull ? 'bg-red-500 animate-pulse' : 'bg-green-500'}`} />
-                                                                            <span className={`text-xs font-bold ${isFull ? 'text-red-600' : 'text-slate-900'}`}>
-                                                                                {isFull ? 'Penuh' : 'Tersedia'}
-                                                                            </span>
-                                                                        </div>
-                                                                    </div>
-                                                                    <div className="text-right space-y-0.5">
-                                                                        <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wide">Sisa Kursi</p>
-                                                                        <p className="text-xs font-bold text-blue-600">{remaining} <span className="text-[10px] text-slate-400 font-medium">/ {total}</span></p>
-                                                                    </div>
-                                                                </div>
-
-                                                                <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden mt-2.5 mb-1">
-                                                                    <motion.div
-                                                                        initial={{ width: 0 }}
-                                                                        animate={{ width: `${percentage}%` }}
-                                                                        className={`h-full rounded-full ${percentage > 90 ? 'bg-red-500' : percentage > 70 ? 'bg-amber-500' : 'bg-blue-500'}`}
-                                                                    />
-                                                                </div>
-
-                                                                <p className="text-[10px] text-slate-500 text-center font-medium">Terisi {used} ({percentage.toFixed(0)}%)</p>
-                                                            </>
-                                                        );
-                                                    })()}
-                                                </motion.div>
-                                            )}
-                                        </AnimatePresence>
-
-                                        <div className="bg-blue-50/50 p-3 rounded-lg border border-blue-100/50 flex gap-2.5 items-center">
-                                            <Info size={12} className="text-blue-500 shrink-0" />
-                                            <p className="text-[10px] text-blue-800 leading-snug">Kuota divalidasi pada langkah akhir pendaftaran.</p>
-                                        </div>
+                                        <button
+                                            type="button"
+                                            disabled={!originId || !destinationId || isSearchingRoutes}
+                                            onClick={async () => {
+                                                if (!originId || !destinationId || !activeEvent) return;
+                                                setIsSearchingRoutes(true);
+                                                setRouteOptions([]);
+                                                const res = await findRoutesAction(originId, destinationId, activeEvent.id);
+                                                if (res.success) setRouteOptions(res.routes);
+                                                else alert(res.message);
+                                                setIsSearchingRoutes(false);
+                                            }}
+                                            className="w-full bg-blue-600 text-white py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                                        >
+                                            {isSearchingRoutes ? <Loader2 size={18} className="animate-spin" /> : <Map size={18} />}
+                                            Cari Rute Tersedia
+                                        </button>
                                     </div>
+
+                                    <div className="space-y-4">
+                                        {(() => {
+                                            const primary = routeOptions.filter(r => !r.isAlternative);
+                                            const alternatives = routeOptions.filter(r => r.isAlternative);
+
+                                            return (
+                                                <>
+                                                    {primary.length > 0 && (
+                                                        <div className="space-y-3">
+                                                            <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Rute Pilihan Anda ({primary.length})</p>
+                                                            {primary.map((option, idx) => renderRouteCard(option, idx))}
+                                                        </div>
+                                                    )}
+
+                                                    {alternatives.length > 0 && (
+                                                        <div className="space-y-3 mt-6">
+                                                            <div className="flex items-center gap-2 mb-2">
+                                                                <div className="h-px flex-1 bg-slate-200" />
+                                                                <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">Saran Rute Lain (Satu Jalur)</p>
+                                                                <div className="h-px flex-1 bg-slate-200" />
+                                                            </div>
+                                                            <p className="text-[10px] text-slate-500 text-center mb-4 italic">Destinasi utama mungkin penuh, berikut rute lain di koridor yang sama:</p>
+                                                            {alternatives.map((option, idx) => renderRouteCard(option, idx + primary.length))}
+                                                        </div>
+                                                    )}
+                                                </>
+                                            );
+                                        })()}
+                                    </div>
+
+                                    {errors.tujuan && (
+                                        <div className="bg-red-50 border border-red-100 p-3 rounded-xl flex items-start gap-2">
+                                            <AlertCircle size={16} className="text-red-500 shrink-0 mt-0.5" />
+                                            <p className="text-xs text-red-600 font-medium">{errors.tujuan}</p>
+                                        </div>
+                                    )}
 
                                     <div className="flex gap-2.5 pt-3">
                                         <button type="button" onClick={prevStep} className="flex-1 bg-white border border-slate-200 text-slate-600 py-2.5 rounded-lg font-bold text-[10px] uppercase tracking-widest hover:bg-slate-50 transition-all shadow-sm flex items-center justify-center gap-2">
@@ -946,8 +1083,8 @@ export default function RegistrationForm() {
                                         <button
                                             type="button"
                                             onClick={nextStep}
-                                            disabled={!formData.tujuan || (activeEvent?.destinations.find((d: any) => d.name === formData.tujuan)?.quota - (activeEvent?.destinations.find((d: any) => d.name === formData.tujuan)?.used || 0)) <= 0}
-                                            className={`flex-[2] bg-slate-900 text-white font-bold py-2.5 rounded-lg shadow-sm hover:bg-black transition-all text-[10px] uppercase tracking-widest flex items-center justify-center gap-2 ${(!formData.tujuan || (activeEvent?.destinations.find((d: any) => d.name === formData.tujuan)?.quota - (activeEvent?.destinations.find((d: any) => d.name === formData.tujuan)?.used || 0)) <= 0) ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                            disabled={!formData.tujuan || selectedRouteIds.length === 0}
+                                            className={`flex-[2] bg-slate-900 text-white font-bold py-2.5 rounded-lg shadow-sm hover:bg-black transition-all text-[10px] uppercase tracking-widest flex items-center justify-center gap-2 ${(!formData.tujuan || selectedRouteIds.length === 0) ? 'opacity-50 cursor-not-allowed' : ''}`}
                                         >
                                             Lanjutkan <ArrowRight size={13} />
                                         </button>
@@ -962,8 +1099,10 @@ export default function RegistrationForm() {
                                             <h3 className="text-sm font-bold text-slate-900">Konfirmasi Pendaftaran</h3>
                                             <p className="text-[10px] text-slate-500 mt-0.5">Pastikan seluruh data di bawah sudah benar</p>
                                         </div>
-                                        <div className="bg-blue-50 px-2.5 py-1 rounded-md border border-blue-100">
-                                            <p className="text-[8px] font-bold text-blue-600 uppercase tracking-widest leading-none">Status: Siap Kirim</p>
+                                        <div className={`px-2.5 py-1 rounded-md border ${isWaitingListMode ? 'bg-amber-50 border-amber-100' : 'bg-blue-50 border-blue-100'}`}>
+                                            <p className={`text-[8px] font-bold uppercase tracking-widest leading-none ${isWaitingListMode ? 'text-amber-600' : 'text-blue-600'}`}>
+                                                Status: {isWaitingListMode ? 'Daftar Tunggu' : 'Siap Kirim'}
+                                            </p>
                                         </div>
                                     </div>
 

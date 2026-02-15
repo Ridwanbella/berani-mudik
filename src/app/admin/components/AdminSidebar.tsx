@@ -7,7 +7,9 @@ import {
     LayoutDashboard,
     Users,
     Bus,
-    PieChart,
+    Calendar,
+    MapPin,
+    Map,
     CheckCircle2,
     Bell,
     Settings,
@@ -28,7 +30,9 @@ const SIDEBAR_CONFIG = [
         items: [
             { label: 'Pemudik', href: '/admin/data-pemudik', icon: Users },
             { label: 'Armada', href: '/admin/armada', icon: Bus },
-            { label: 'Kuota', href: '/admin/kuota', icon: PieChart },
+            { label: 'Event', href: '/admin/events', icon: Calendar },
+            { label: 'Lokasi', href: '/admin/lokasi', icon: MapPin },
+            { label: 'Rute', href: '/admin/rute', icon: Map },
             { label: 'Verifikasi', href: '/admin/verifikasi', icon: CheckCircle2 },
         ]
     },

@@ -1,8 +1,9 @@
 'use client';
 
 import React from 'react';
-import BusManager from '../components/BusManager';
+import TransportGroupManager from '../components/TransportGroupManager';
+
 
 export default function ArmadaPage() {
-    return <BusManager />;
+    return <TransportGroupManager />;
 }

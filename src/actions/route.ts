@@ -1,0 +1,363 @@
+'use server';
+
+import { prisma } from '@/lib/prisma';
+import { revalidatePath } from 'next/cache';
+import { z } from 'zod';
+import { RoutingService } from '@/lib/services/routingService';
+import { serializeForClient } from '@/lib/utils';
+
+// --- Validation Schemas ---
+const locationSchema = z.object({
+    name: z.string().min(2),
+    city: z.string().optional(),
+    region: z.string().optional(),
+    code: z.string().min(2).optional(),
+});
+
+const transportGroupSchema = z.object({
+    name: z.string().min(2),
+    type: z.string().min(2),
+});
+
+const routeSchema = z.object({
+    originId: z.number(),
+    destinationId: z.number(),
+    transportGroupId: z.number(), // Required
+    capacityTotal: z.number().min(0), // Replaces quota
+    price: z.number().min(0),
+    duration: z.number().min(0).optional().nullable(),
+    isActive: z.boolean().optional(),
+    eventId: z.number(), // Required
+});
+
+// --- Location Actions ---
+export async function getLocations() {
+    try {
+        return await prisma.destination.findMany({
+            orderBy: { name: 'asc' }
+        });
+    } catch (error) {
+        console.error("Error getting locations:", error);
+        return [];
+    }
+}
+
+export async function createLocation(data: { name: string; city?: string; region?: string; code?: string; eventId: number }) {
+    try {
+        const code = data.code?.trim() || undefined;
+        await prisma.destination.create({
+            data: {
+                name: data.name,
+                city: data.city,
+                region: data.region,
+                code: code,
+                eventId: data.eventId,
+                quota: 0
+            }
+        });
+        revalidatePath('/admin');
+        return { success: true };
+    } catch (error) {
+        return { success: false, message: "Gagal membuat lokasi" };
+    }
+}
+
+export async function updateLocation(id: number, data: { name: string; city?: string; region?: string; code?: string }) {
+    try {
+        const code = data.code?.trim() || undefined;
+        await prisma.destination.update({
+            where: { id },
+            data: {
+                name: data.name,
+                city: data.city,
+                region: data.region,
+                code: code,
+            }
+        });
+        revalidatePath('/admin');
+        return { success: true };
+    } catch (error) {
+        return { success: false, message: "Gagal update lokasi" };
+    }
+}
+
+export async function deleteLocation(id: number) {
+    try {
+        await prisma.destination.delete({ where: { id } });
+        revalidatePath('/admin');
+        return { success: true };
+    } catch (error) {
+        return { success: false, message: "Gagal hapus. Lokasi digunakan." };
+    }
+}
+
+// --- Transport Group Actions ---
+export async function getTransportGroups() {
+    try {
+        return await prisma.transportGroup.findMany({
+            include: { buses: { orderBy: { name: 'asc' } } },
+            orderBy: { name: 'asc' }
+        });
+    } catch (error) {
+        return [];
+    }
+}
+
+export async function createTransportGroup(data: { name: string; type: string }) {
+    try {
+        const validation = transportGroupSchema.safeParse(data);
+        if (!validation.success) return { success: false, message: "Data tidak valid" };
+        await prisma.transportGroup.create({ data: validation.data });
+        revalidatePath('/admin');
+        return { success: true };
+    } catch (e) {
+        return { success: false, message: "Gagal membuat grup" };
+    }
+}
+
+export async function updateTransportGroup(id: number, data: { name: string; type: string }) {
+    try {
+        const validation = transportGroupSchema.safeParse(data);
+        if (!validation.success) return { success: false, message: "Data tidak valid" };
+        await prisma.transportGroup.update({
+            where: { id },
+            data: validation.data
+        });
+        revalidatePath('/admin');
+        return { success: true };
+    } catch (e) {
+        return { success: false, message: "Gagal update grup" };
+    }
+}
+
+export async function deleteTransportGroup(id: number) {
+    try {
+        await prisma.transportGroup.delete({ where: { id } });
+        revalidatePath('/admin');
+        return { success: true };
+    } catch (e) {
+        return { success: false, message: "Gagal hapus grup." };
+    }
+}
+
+// --- Bus Actions ---
+export async function createBus(data: { name: string; nopol: string; seats: number; transportGroupId: number; destinationId?: number }) {
+    try {
+        await prisma.bus.create({
+            data: {
+                name: data.name,
+                nopol: data.nopol,
+                seats: data.seats,
+                transportGroupId: data.transportGroupId,
+                destinationId: data.destinationId || 1,
+                status: 'Aktif',
+            }
+        });
+        revalidatePath('/admin');
+        return { success: true };
+    } catch (e: any) {
+        if (e?.code === 'P2002') return { success: false, message: "Plat nomor duplikat." };
+        return { success: false, message: "Gagal menambah bus." };
+    }
+}
+
+export async function updateBus(id: number, data: { name: string; nopol: string; seats: number; transportGroupId: number; destinationId?: number }) {
+    try {
+        await prisma.bus.update({
+            where: { id },
+            data: {
+                name: data.name,
+                nopol: data.nopol,
+                seats: data.seats,
+                transportGroupId: data.transportGroupId,
+                destinationId: data.destinationId || 1,
+            }
+        });
+        revalidatePath('/admin');
+        return { success: true };
+    } catch (e: any) {
+        if (e?.code === 'P2002') return { success: false, message: "Plat nomor duplikat." };
+        return { success: false, message: "Gagal update bus." };
+    }
+}
+
+export async function deleteBus(id: number) {
+    try {
+        await prisma.bus.delete({ where: { id } });
+        revalidatePath('/admin');
+        return { success: true };
+    } catch (e) {
+        return { success: false, message: "Gagal hapus bus." };
+    }
+}
+
+
+// --- Route Actions ---
+export async function getRoutes(eventId?: number) {
+    try {
+        const whereClause = eventId ? { eventId } : {};
+        const routes = await prisma.route.findMany({
+            where: whereClause,
+            include: {
+                origin: true,
+                destination: true,
+                transportGroup: true,
+                bus: true
+            },
+            orderBy: { origin: { name: 'asc' } }
+        });
+        return serializeForClient(routes);
+    } catch (e) {
+        return [];
+    }
+}
+
+export async function upsertRoute(data: {
+    id?: number;
+    originId: number;
+    destinationId: number;
+    transportGroupId: number;
+    capacityTotal?: number; // Optional now, derived from Bus
+    price?: number;
+    duration?: number | null;
+    departureDate?: Date | null; // New field
+    isActive?: boolean;
+    eventId: number;
+    busId?: number | null;
+    busIds?: number[];
+}) {
+    try {
+        const defaults = {
+            price: data.price || 0,
+            duration: data.duration || 0,
+            isActive: data.isActive !== undefined ? data.isActive : true,
+            departureDate: data.departureDate
+        };
+
+        if (data.id) {
+            // Update Logic
+            let finalCapacity = data.capacityTotal || 0;
+
+            // If bus is being changed/set, we should probably update capacity?
+            // But usually update only changes specific fields. 
+            // If busId is provided, let's look it up? 
+            // For simplicity, if busId is changing, we update capacity.
+            if (data.busId) {
+                const bus = await prisma.bus.findUnique({ where: { id: data.busId } });
+                if (bus) finalCapacity = bus.seats;
+            }
+
+            await prisma.route.update({
+                where: { id: data.id },
+                data: {
+                    originId: data.originId,
+                    destinationId: data.destinationId,
+                    transportGroupId: data.transportGroupId,
+                    capacityTotal: finalCapacity,
+                    quota: finalCapacity,
+                    price: defaults.price,
+                    duration: defaults.duration,
+                    departureDate: defaults.departureDate,
+                    isActive: defaults.isActive,
+                    eventId: data.eventId,
+                    busId: data.busId
+                }
+            });
+        } else {
+            // Create Logic
+            if (data.busIds && data.busIds.length > 0) {
+                // Batch Creation: Fetch all selected buses
+                const buses = await prisma.bus.findMany({
+                    where: { id: { in: data.busIds } }
+                });
+
+                for (const busId of data.busIds) {
+                    const bus = buses.find(b => b.id === busId);
+                    const busCapacity = bus ? bus.seats : (data.capacityTotal || 0);
+
+                    await prisma.route.create({
+                        data: {
+                            originId: data.originId,
+                            destinationId: data.destinationId,
+                            transportGroupId: data.transportGroupId,
+                            capacityTotal: busCapacity,
+                            quota: busCapacity,
+                            price: defaults.price,
+                            duration: defaults.duration,
+                            departureDate: defaults.departureDate,
+                            isActive: defaults.isActive,
+                            eventId: data.eventId,
+                            busId: busId
+                        }
+                    });
+                }
+            } else {
+                // Single Create (Generic or Single Bus)
+                let finalCapacity = data.capacityTotal || 0;
+                if (data.busId) {
+                    const bus = await prisma.bus.findUnique({ where: { id: data.busId } });
+                    if (bus) finalCapacity = bus.seats;
+                }
+
+                await prisma.route.create({
+                    data: {
+                        originId: data.originId,
+                        destinationId: data.destinationId,
+                        transportGroupId: data.transportGroupId,
+                        capacityTotal: finalCapacity,
+                        quota: finalCapacity,
+                        price: defaults.price,
+                        duration: defaults.duration,
+                        departureDate: defaults.departureDate,
+                        isActive: defaults.isActive,
+                        eventId: data.eventId,
+                        busId: data.busId
+                    }
+                });
+            }
+        }
+        // Auto-link routes to matching TripLines
+        const { autoLinkRoutes } = await import('@/actions/tripline');
+        await autoLinkRoutes(data.eventId);
+
+        revalidatePath('/admin');
+        return { success: true };
+    } catch (e) {
+        console.error(e);
+        return { success: false, message: "Gagal simpan rute. Pastikan tidak duplikat." };
+    }
+}
+
+export async function deleteRoute(id: number) {
+    try {
+        await prisma.route.delete({ where: { id } });
+        revalidatePath('/admin');
+        return { success: true };
+    } catch (e) {
+        return { success: false, message: "Gagal hapus rute." };
+    }
+}
+
+export async function findRoutesAction(originId: number, destinationId: number, eventId: number) {
+    try {
+        const { primaryPaths, alternatives } = await RoutingService.findRoutesWithAlternatives(originId, destinationId, eventId);
+
+        // Convert alternatives (single routes) to a path-like structure for the UI
+        const alternativePaths = alternatives.map(route => ({
+            segments: [route],
+            totalPrice: Number(route.price),
+            totalDuration: route.duration || 0,
+            isFull: route.capacityUsed >= route.capacityTotal,
+            isAlternative: true,
+            lineName: (route as any).lineName
+        }));
+
+        return {
+            success: true,
+            routes: serializeForClient([...primaryPaths, ...alternativePaths])
+        };
+    } catch (error) {
+        console.error("Error finding routes:", error);
+        return { success: false, message: "Gagal mencari rute", routes: [] };
+    }
+}
