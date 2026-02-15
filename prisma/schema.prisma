@@ -79,7 +79,7 @@ model Armada {
   updatedAt     DateTime
   
   Destination   Destination @relation(fields: [destinationId], references: [id])
-  Bus           Bus[]
+  buses           Bus[]
 }
 
 model TransportGroup {
