@@ -1086,7 +1086,7 @@ export default function RegistrationForm() {
                                             disabled={!formData.tujuan || selectedRouteIds.length === 0}
                                             className={`flex-[2] bg-slate-900 text-white font-bold py-2.5 rounded-lg shadow-sm hover:bg-black transition-all text-[10px] uppercase tracking-widest flex items-center justify-center gap-2 ${(!formData.tujuan || selectedRouteIds.length === 0) ? 'opacity-50 cursor-not-allowed' : ''}`}
                                         >
-                                            Lanjutkan <ArrowRight size={13} />
+                                            Pilih Metode <ArrowRight size={13} />
                                         </button>
                                     </div>
                                 </motion.div>

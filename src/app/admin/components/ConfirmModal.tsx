@@ -40,11 +40,11 @@ export default function ConfirmModal({
                 };
             case 'success':
                 return {
-                    bg: 'bg-green-50',
-                    accent: 'bg-green-500',
-                    gradient: 'from-green-600 to-green-500',
-                    text: 'text-green-600',
-                    border: 'border-green-100',
+                    bg: 'bg-emerald-50',
+                    accent: 'bg-emerald-500',
+                    gradient: 'from-emerald-600 to-emerald-500',
+                    text: 'text-emerald-600',
+                    border: 'border-emerald-100',
                     icon: CheckCircle2
                 };
             case 'warning':
@@ -84,77 +84,63 @@ export default function ConfirmModal({
     return (
         <AnimatePresence>
             {isOpen && (
-                <div className="fixed inset-0 z-[110] flex items-center justify-center p-6">
+                <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
                     <motion.div
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
                         onClick={onClose}
-                        className="absolute inset-0 bg-slate-900/40 backdrop-blur-md"
+                        className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm"
                     />
 
                     <motion.div
-                        initial={{ opacity: 0, scale: 0.9, y: 30 }}
+                        initial={{ opacity: 0, scale: 0.95, y: 10 }}
                         animate={{ opacity: 1, scale: 1, y: 0 }}
-                        exit={{ opacity: 0, scale: 0.95, y: 20 }}
-                        className="relative bg-white rounded-[40px] shadow-[0_32px_64px_-16px_rgba(0,0,0,0.15)] border border-white w-full max-w-md overflow-hidden"
+                        exit={{ opacity: 0, scale: 0.95, y: 10 }}
+                        className="relative bg-white rounded-3xl shadow-xl w-full max-w-[340px] overflow-hidden border border-slate-100"
                     >
-                        <div className={`h-2 w-full bg-gradient-to-r ${styles.gradient}`} />
-
-                        <div className="p-10 pt-12 text-center">
-                            <motion.div
-                                initial={{ y: -10, opacity: 0 }}
-                                animate={{ y: 0, opacity: 1 }}
-                                transition={{ delay: 0.1, type: "spring", stiffness: 300 }}
-                                className="relative w-24 h-24 mx-auto mb-8"
-                            >
-                                <div className={`absolute inset-0 ${styles.bg} rounded-[32px] rotate-6 animate-pulse opacity-50`} />
-                                <div className={`absolute inset-0 ${styles.bg} rounded-[32px] -rotate-3 border ${styles.border}`} />
-                                <div className={`relative inset-0 w-full h-full flex items-center justify-center ${styles.text}`}>
-                                    <Icon size={44} strokeWidth={1.5} />
+                        <div className="p-6">
+                            <div className="flex flex-col items-center text-center">
+                                <div className={`w-12 h-12 ${styles.bg} ${styles.text} rounded-2xl flex items-center justify-center mb-4 border ${styles.border}`}>
+                                    <Icon size={24} strokeWidth={2} />
                                 </div>
-                            </motion.div>
 
-                            <div className="space-y-3">
-                                <h3 className="text-2xl font-black text-slate-900 uppercase tracking-tight italic">
+                                <h3 className="text-lg font-bold text-slate-900 mb-1 leading-tight">
                                     {title}
                                 </h3>
-                                <p className="text-slate-500 text-sm leading-relaxed font-medium px-4">
+                                <p className="text-slate-500 text-xs leading-relaxed px-2 mb-6">
                                     {description}
                                 </p>
-                            </div>
 
-                            <div className="grid grid-cols-1 gap-3 mt-10">
-                                <button
-                                    onClick={handleConfirm}
-                                    disabled={isLoading}
-                                    className="group relative w-full py-4.5 rounded-2xl bg-slate-900 text-white font-black overflow-hidden transition-all active:scale-95 disabled:opacity-70"
-                                >
-                                    <div className={`absolute inset-0 bg-gradient-to-r ${styles.gradient} opacity-0 group-hover:opacity-100 transition-opacity duration-300`} />
-                                    <span className="relative flex items-center justify-center gap-2 text-xs uppercase tracking-[0.2em]">
+                                <div className="flex gap-2 w-full">
+                                    <button
+                                        onClick={onClose}
+                                        disabled={isLoading}
+                                        className="flex-1 py-2.5 rounded-xl bg-slate-50 text-slate-500 font-bold text-[11px] uppercase tracking-wider hover:bg-slate-100 transition-all border border-slate-100"
+                                    >
+                                        {cancelText}
+                                    </button>
+                                    <button
+                                        onClick={handleConfirm}
+                                        disabled={isLoading}
+                                        className={`flex-1 py-2.5 rounded-xl ${styles.accent} text-white font-bold text-[11px] uppercase tracking-wider hover:brightness-110 active:scale-95 transition-all shadow-md shadow-slate-200 flex items-center justify-center gap-2`}
+                                    >
                                         {isLoading ? (
-                                            <Loader2 className="w-4 h-4 animate-spin" />
+                                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
                                         ) : (
                                             confirmText
                                         )}
-                                    </span>
-                                </button>
-
-                                <button
-                                    onClick={onClose}
-                                    disabled={isLoading}
-                                    className="w-full py-4.5 rounded-2xl bg-white text-slate-400 font-black text-xs uppercase tracking-[0.2em] border-2 border-slate-50 hover:bg-slate-50 hover:text-slate-600 transition-all active:scale-95 disabled:opacity-50"
-                                >
-                                    {cancelText}
-                                </button>
+                                    </button>
+                                </div>
                             </div>
                         </div>
 
+                        {/* Top Close Icon - Super Minimal */}
                         <button
                             onClick={onClose}
-                            className="absolute top-6 right-6 w-10 h-10 flex items-center justify-center text-slate-300 hover:text-slate-900 hover:bg-slate-50 rounded-full transition-all"
+                            className="absolute top-3 right-3 p-1 text-slate-300 hover:text-slate-500 transition-colors"
                         >
-                            <X size={20} />
+                            <X size={16} />
                         </button>
                     </motion.div>
                 </div>

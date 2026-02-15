@@ -121,7 +121,8 @@ export async function getEventsAdmin() {
                 destinations: {
                     include: {
                         buses: true
-                    }
+                    },
+                    orderBy: { name: 'asc' }
                 },
                 _count: {
                     select: { registrants: true }
@@ -133,13 +134,13 @@ export async function getEventsAdmin() {
         // Enrich events with destination usage
         const enrichedEvents = await Promise.all(events.map(async (event) => {
             // Group registrants by destination for this event
-            // filtering out Cancelled/Rejected
+            // filtering out Rejected
             const usage = await prisma.registrant.groupBy({
                 by: ['tujuan'],
                 where: {
                     eventId: event.id,
                     status: {
-                        notIn: ['Cancelled', 'Rejected']
+                        not: 'Rejected'
                     }
                 },
                 _count: {
@@ -158,7 +159,8 @@ export async function getEventsAdmin() {
                     ...dest,
                     used,
                     remaining: dest.quota - used,
-                    busCapacity
+                    busCapacity,
+                    percentage: Math.min(100, Math.round((used / dest.quota) * 100))
                 };
             });
 
@@ -172,6 +174,44 @@ export async function getEventsAdmin() {
     } catch (e) {
         console.error("Error fetching events:", e);
         return [];
+    }
+}
+
+// ========== INITIALIZE OFFICIAL DESTINATIONS ==========
+const OFFICIAL_DESTINATIONS = [
+    { name: "Morowali (Bungku)", quota: 145 },
+    { name: "Luwuk", quota: 211 },
+    { name: "Toli-Toli", quota: 160 },
+    { name: "Ampana", quota: 130 },
+    { name: "Poso", quota: 76 },
+    { name: "Buol", quota: 117 },
+    { name: "Morowali Utara", quota: 27 },
+    { name: "Kota Raya (Parimo)", quota: 28 },
+    { name: "Tentena", quota: 10 },
+];
+
+export async function initializeOfficialDestinations(eventId: number) {
+    try {
+        const existing = await prisma.destination.findMany({ where: { eventId } });
+        const existingNames = new Set(existing.map(d => d.name));
+
+        const toCreate = OFFICIAL_DESTINATIONS.filter(d => !existingNames.has(d.name));
+
+        if (toCreate.length > 0) {
+            await prisma.destination.createMany({
+                data: toCreate.map(d => ({
+                    name: d.name,
+                    quota: d.quota,
+                    eventId: eventId
+                }))
+            });
+        }
+
+        revalidatePath('/admin');
+        return { success: true, message: `${toCreate.length} tujuan resmi berhasil ditambahkan.` };
+    } catch (e) {
+        console.error(e);
+        return { success: false, message: "Gagal inisialisasi tujuan." };
     }
 }
 

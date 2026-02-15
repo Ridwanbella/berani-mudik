@@ -23,7 +23,7 @@ export async function getActiveEvent() {
                 where: {
                     eventId: event.id,
                     tujuan: dest.name,
-                    status: { in: ['Approved', 'Pending'] }
+                    status: { not: 'Rejected' }
                 }
             });
             return { ...dest, used };
@@ -48,12 +48,7 @@ export async function getEventStats(eventId: number) {
                 where: {
                     eventId: eventId,
                     tujuan: dest.name,
-                    status: {
-                        in: ['Approved', 'Pending', 'Reserved'] // All "taking a slot" or "waiting for one"
-                        // Actually, 'Reserved' takes a slot in the "Waiting List", not the main quota?
-                        // Usually Quota = Approved + Pending. Reserved is overflow.
-                        // Let's count 'Approved' and 'Pending' as Consuming Quota.
-                    }
+                    status: { not: 'Rejected' }
                 }
             });
 

@@ -160,7 +160,32 @@ export async function submitRegistration(prevState: any, formData: FormData) {
             };
         }
 
-        // 6. Handle File Upload (Main Only)
+        // 6. Strict Quota Check (Whole Group)
+        const destination = activeEvent.destinations.find(d => d.name === tujuan);
+        const totalToRegister = allPassengers.length;
+
+        if (!destination) {
+            return { success: false, message: "Tujuan tidak valid." };
+        }
+
+        const currentUsage = await prisma.registrant.count({
+            where: {
+                eventId: activeEvent.id,
+                tujuan: tujuan,
+                status: { not: 'Rejected' }
+            }
+        });
+
+        const remainingQuota = destination.quota - currentUsage;
+
+        if (remainingQuota < totalToRegister) {
+            return {
+                success: false,
+                message: `Kuota tujuan ${tujuan} telah habis atau tidak cukup untuk ${totalToRegister} orang (Sisa: ${remainingQuota}).`
+            };
+        }
+
+        // 7. Handle File Upload (Main Only)
         let ktpUrl = null;
         if (ktpFile && ktpFile.size > 0) {
             const allowedTypes = ['image/jpeg', 'image/png', 'application/pdf'];
