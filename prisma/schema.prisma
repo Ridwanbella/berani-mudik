@@ -76,10 +76,10 @@ model Armada {
   status        Boolean     @default(true)
   destinationId Int
   createdAt     DateTime    @default(now())
-  updatedAt     DateTime
+  updatedAt     DateTime    @updatedAt
   
-  Destination   Destination @relation(fields: [destinationId], references: [id])
-  Bus           Bus[]
+  destination   Destination @relation(fields: [destinationId], references: [id])
+  buses           Bus[]
 }
 
 model TransportGroup {
