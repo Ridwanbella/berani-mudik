@@ -917,14 +917,21 @@ export default function RegistrationForm() {
                                                 </div>
                                                 <input type="file" className="hidden" accept="image/*,.pdf" onChange={handleFileChange} />
                                             </label>
-                                            <p className="text-[9px] text-slate-500 mt-1.5 flex items-start gap-1.5 opacity-80">
-                                                <Info size={11} className="shrink-0 mt-0.5 text-blue-500" />
-                                                <span>
-                                                    {passengers.length > 0
-                                                        ? "Wajib melampirkan foto Kartu Keluarga jika membawa anggota keluarga."
-                                                        : "Ukuran maksimal 5 MB. Format: JPEG, JPG, PNG, PDF."}
-                                                </span>
-                                            </p>
+                                            <div className={`mt-2 p-2.5 rounded-lg border transition-all ${passengers.length > 0 ? 'bg-amber-50 border-amber-200 shadow-sm' : 'bg-slate-50/50 border-slate-100 opacity-80'}`}>
+                                                <div className="flex items-start gap-2">
+                                                    <Info size={14} className={`shrink-0 mt-0.5 ${passengers.length > 0 ? 'text-amber-600' : 'text-blue-500'}`} />
+                                                    <div className="space-y-1">
+                                                        <p className={`text-[10px] font-bold leading-tight ${passengers.length > 0 ? 'text-amber-800' : 'text-slate-600'}`}>
+                                                            {passengers.length > 0
+                                                                ? "PERHATIAN: Karena Anda membawa anggota keluarga, Anda WAJIB mengunggah foto Kartu Keluarga (KK) asli sebagai syarat verifikasi."
+                                                                : "Unggah foto KTP asli yang jelas dan terbaca untuk proses verifikasi."}
+                                                        </p>
+                                                        <p className="text-[9px] text-slate-500">
+                                                            Ukuran maksimal 5 MB. Format: JPEG, JPG, PNG, PDF.
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                            </div>
                                             {errors.ktpFile && <p className="text-red-500 text-[10px] font-medium flex items-center gap-1 mt-0.5"><AlertCircle size={10} /> {errors.ktpFile}</p>}
                                             {ktpFile && !errors.ktpFile && <p className="text-[10px] text-green-600 font-medium flex items-center gap-1 mt-0.5"><Check size={10} /> File valid ({(ktpFile.size / 1024).toFixed(0)} KB)</p>}
                                         </div>
@@ -948,7 +955,26 @@ export default function RegistrationForm() {
                                             )}
                                         </div>
 
-                                        <div className="space-y-3">
+                                        <div className="space-y-4">
+                                            {passengers.length > 0 && (
+                                                <motion.div
+                                                    initial={{ opacity: 0, y: -10 }}
+                                                    animate={{ opacity: 1, y: 0 }}
+                                                    className="bg-amber-50 border border-amber-200 p-4 rounded-xl flex items-start gap-3 shadow-sm border-l-4 border-l-amber-500"
+                                                >
+                                                    <div className="w-10 h-10 rounded-full bg-amber-100 flex items-center justify-center shrink-0 border border-amber-200">
+                                                        <AlertCircle size={20} className="text-amber-600" />
+                                                    </div>
+                                                    <div className="space-y-1.5">
+                                                        <h5 className="text-[11px] font-black text-amber-900 uppercase tracking-widest leading-none">Peringatan Penting</h5>
+                                                        <p className="text-[10px] text-amber-800 leading-relaxed font-semibold">
+                                                            1. Anda <span className="underline">WAJIB</span> mengunggah foto <span className="font-bold">Kartu Keluarga (KK)</span> asli pada bagian lampiran di atas.<br />
+                                                            2. Jika anggota keluarga memiliki nomor KK yang <span className="underline">BERBEDA</span> dengan pendaftar utama, silakan daftar sebagai <span className="font-bold underline italic">pendaftar utama tersendiri</span>.
+                                                        </p>
+                                                    </div>
+                                                </motion.div>
+                                            )}
+
                                             <div className="space-y-3">
                                                 {passengers.map((p, i) => (
                                                     <div key={i} className="p-5 bg-white rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition-all relative group">
