@@ -1,5 +1,6 @@
 import React from 'react';
 import { getDashboardStats, getRegistrants } from '@/actions/dashboard';
+import { getEventsAdmin } from '@/actions/quota';
 import StatCards from './components/StatCards';
 import PemudikTable from './components/PemudikTable';
 
@@ -8,6 +9,7 @@ type SearchParams = {
     search?: string;
     status?: string;
     tujuan?: string;
+    eventId?: string;
 };
 
 export default async function DataPemudikPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
@@ -16,15 +18,23 @@ export default async function DataPemudikPage({ searchParams }: { searchParams: 
     const search = params.search || '';
     const status = params.status || 'All';
     const tujuan = params.tujuan || 'All';
+    const eventId = params.eventId || 'All';
 
     // Parallel fetch for optimal performance
-    const [statsData, tableData] = await Promise.all([
-        getDashboardStats(),
-        getRegistrants(page, 10, search, status, tujuan, false)
+    const [statsData, tableData, events] = await Promise.all([
+        getDashboardStats(eventId),
+        getRegistrants(page, 10, search, status, tujuan, false, true, eventId),
+        getEventsAdmin()
     ]);
 
     const defaultStats = { total: 0, totalMain: 0, totalFamily: 0, verified: 0 };
     const stats = statsData ? statsData.stats : defaultStats;
+
+    // Serialize events to plain objects (remove non-serializable fields)
+    const serializedEvents = JSON.parse(JSON.stringify(events)).map((e: any) => ({
+        id: e.id,
+        name: e.name,
+    }));
 
     return (
         <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-500">
@@ -42,6 +52,7 @@ export default async function DataPemudikPage({ searchParams }: { searchParams: 
                 currentPage={tableData.currentPage}
                 totalPages={tableData.totalPages}
                 totalRegistrants={tableData.total}
+                events={serializedEvents}
             />
         </div>
     );

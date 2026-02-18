@@ -38,12 +38,24 @@ export class BookingService {
 
     /**
      * Create multiple bookings atomically.
+     * Links subsequent bookings to the first one via parentId.
      */
     static async createGroupBooking(datas: BookingRequest[]) {
         return await prisma.$transaction(async (tx) => {
+            if (datas.length === 0) return [];
+
             const results = [];
-            for (const data of datas) {
-                results.push(await this._createBookingInTx(tx, data));
+            // 1. Create Main Registrant
+            const mainRegistrant = await this._createBookingInTx(tx, datas[0]);
+            results.push(mainRegistrant);
+
+            // 2. Create Family Members linked to Main
+            for (let i = 1; i < datas.length; i++) {
+                const memberData = {
+                    ...datas[i],
+                    parentId: mainRegistrant.id // Establish the link
+                };
+                results.push(await this._createBookingInTx(tx, memberData));
             }
             return results;
         }, {

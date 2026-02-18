@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { revalidatePath } from 'next/cache';
+import { BookingService } from '@/lib/services/bookingService';
 
 const registerSchema = z.object({
     nik: z.string().length(16, "NIK harus 16 digit"),
@@ -111,6 +112,8 @@ export async function submitRegistration(prevState: any, formData: FormData) {
         return { success: false, message: "Rute perjalanan tidak valid." };
     }
 
+    console.log(`[REG] Main NIK: ${nik}, Route IDs: ${JSON.stringify(routeIds)}`);
+
     // 2. Parse Additional Passengers
     let additionalPassengers: any[] = [];
     try {
@@ -118,8 +121,11 @@ export async function submitRegistration(prevState: any, formData: FormData) {
             additionalPassengers = JSON.parse(rawData.passengersJSON.toString());
         }
     } catch (e) {
+        console.error("[REG] Error parsing passengers:", e);
         return { success: false, message: "Struktur data keluarga tidak valid." };
     }
+
+    console.log(`[REG] Found ${additionalPassengers.length} additional passengers.`);
 
     // 3. Combine & Internal Duplication Check
     const allPassengers = [
@@ -160,29 +166,11 @@ export async function submitRegistration(prevState: any, formData: FormData) {
             };
         }
 
-        // 6. Strict Quota Check (Whole Group)
+        // 6. Quota Check is now handled atomically by BookingService per Route segment.
+        // We skip the legacy Destination.quota check to ensure consistency with fleet data.
         const destination = activeEvent.destinations.find(d => d.name === tujuan);
-        const totalToRegister = allPassengers.length;
-
         if (!destination) {
             return { success: false, message: "Tujuan tidak valid." };
-        }
-
-        const currentUsage = await prisma.registrant.count({
-            where: {
-                eventId: activeEvent.id,
-                tujuan: tujuan,
-                status: { not: 'Rejected' }
-            }
-        });
-
-        const remainingQuota = destination.quota - currentUsage;
-
-        if (remainingQuota < totalToRegister) {
-            return {
-                success: false,
-                message: `Kuota tujuan ${tujuan} telah habis atau tidak cukup untuk ${totalToRegister} orang (Sisa: ${remainingQuota}).`
-            };
         }
 
         // 7. Handle File Upload (Main Only)
@@ -321,8 +309,10 @@ export async function submitRegistration(prevState: any, formData: FormData) {
             });
         }
 
+        console.log(`[REG] Submitting ${bookingRequests.length} booking requests to BookingService.`);
+
         // Import BookingService dynamically or at top.
-        const { BookingService } = await import('@/lib/services/bookingService');
+        // const { BookingService } = await import('@/lib/services/bookingService');
         await BookingService.createGroupBooking(bookingRequests);
 
         revalidatePath('/admin');

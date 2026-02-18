@@ -68,9 +68,14 @@ export default function TransportGroupManager() {
 
     const handleAddBus = async (formData: FormData) => {
         if (!showBusModal && !editingBus) return;
-        const nopol = formData.get('nopol') as string;
+        const nopol = (formData.get('nopol') as string)?.trim().toUpperCase();
         const seats = Number(formData.get('seats'));
         const groupId = showBusModal || editingBus.transportGroupId;
+
+        if (!nopol) {
+            alert('Nomor Plat / Identitas wajib diisi.');
+            return;
+        }
 
         let res;
         if (editingBus) {
@@ -84,7 +89,7 @@ export default function TransportGroupManager() {
             setEditingBus(null);
             loadGroups();
         } else {
-            alert(res.message);
+            alert(res.message || 'Terjadi kesalahan.');
         }
     };
 
@@ -390,8 +395,10 @@ export default function TransportGroupManager() {
                                             <table className="w-full text-xs">
                                                 <thead>
                                                     <tr className="border-b border-slate-100">
-                                                        <th className="px-5 py-2 text-left font-black text-slate-400 uppercase tracking-widest text-[10px]">Nama</th>
-                                                        <th className="px-5 py-2 text-left font-black text-slate-400 uppercase tracking-widest text-[10px]">Nopol</th>
+                                                        <th className="px-5 py-2 text-left font-black text-slate-400 uppercase tracking-widest text-[10px]">Nama / Identitas</th>
+                                                        <th className="px-5 py-2 text-left font-black text-slate-400 uppercase tracking-widest text-[10px]">
+                                                            {group.type === 'SHIP' ? 'Kode Lambung' : 'No. Plat'}
+                                                        </th>
                                                         <th className="px-5 py-2 text-left font-black text-slate-400 uppercase tracking-widest text-[10px]">Kursi</th>
                                                         <th className="px-5 py-2 text-right font-black text-slate-400 uppercase tracking-widest text-[10px]">Aksi</th>
                                                     </tr>
@@ -400,13 +407,13 @@ export default function TransportGroupManager() {
                                                     {buses.map((bus: any) => (
                                                         <tr key={bus.id} className="hover:bg-white transition-colors">
                                                             <td className="px-5 py-3 font-bold text-slate-700">{bus.name}</td>
-                                                            <td className="px-5 py-3 font-mono text-slate-600">{bus.nopol}</td>
+                                                            <td className="px-5 py-3 font-mono text-slate-600 uppercase">{bus.nopol}</td>
                                                             <td className="px-5 py-3 text-slate-500">{bus.seats} kursi</td>
                                                             <td className="px-5 py-3 text-right">
                                                                 <div className="flex justify-end gap-1">
                                                                     <button
                                                                         onClick={() => {
-                                                                            setEditingBus(bus);
+                                                                            setEditingBus({ ...bus, transportGroupId: group.id });
                                                                             setShowBusModal(null);
                                                                         }}
                                                                         className="p-1.5 text-slate-300 hover:text-blue-500"
@@ -491,28 +498,46 @@ export default function TransportGroupManager() {
                             {editingBus ? 'Edit Unit' : 'Tambah Unit'}
                         </h3>
                         <form action={handleAddBus} className="space-y-4">
-                            <div>
-                                <label className="block text-sm font-bold text-slate-700 mb-1">Nomor Plat / Identitas</label>
-                                <input
-                                    name="nopol"
-                                    required
-                                    defaultValue={editingBus?.nopol || ''}
-                                    placeholder="Contoh: B 1234 XY"
-                                    className="w-full border rounded-xl p-3 text-slate-900 font-mono"
-                                />
-                            </div>
-                            <div>
-                                <label className="block text-sm font-bold text-slate-700 mb-1">Jumlah Kursi</label>
-                                <input
-                                    name="seats"
-                                    type="number"
-                                    required
-                                    min={1}
-                                    defaultValue={editingBus?.seats || 50}
-                                    placeholder="50"
-                                    className="w-full border rounded-xl p-3 text-slate-900"
-                                />
-                            </div>
+                            {(() => {
+                                const activeGroupId = showBusModal || editingBus?.transportGroupId;
+                                const activeGroup = groups.find(g => g.id === activeGroupId);
+                                const isShip = activeGroup?.type === 'SHIP';
+
+                                return (
+                                    <>
+                                        <div>
+                                            <label className="block text-sm font-bold text-slate-700 mb-1">
+                                                {isShip ? 'Nama Kapal / Identitas' : 'Nomor Plat Kendaraan'}
+                                            </label>
+                                            <input
+                                                name="nopol"
+                                                required
+                                                defaultValue={editingBus?.nopol || ''}
+                                                placeholder={isShip ? "Contoh: KM. LABOBAR" : "Contoh: DN 1234 XY"}
+                                                className="w-full border rounded-xl p-3 text-slate-900 font-mono uppercase"
+                                            />
+                                            <p className="text-[10px] text-slate-400 mt-1">
+                                                {isShip ? 'Masukkan nama kapal beserta kode lambung jika ada.' : 'Pastikan nomor plat sesuai dengan STNK.'}
+                                            </p>
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-bold text-slate-700 mb-1">
+                                                {isShip ? 'Kapasitas Penumpang' : 'Jumlah Kursi'}
+                                            </label>
+                                            <input
+                                                name="seats"
+                                                type="number"
+                                                required
+                                                min={1}
+                                                defaultValue={editingBus?.seats || (isShip ? 200 : 50)}
+                                                placeholder={isShip ? "200" : "50"}
+                                                className="w-full border rounded-xl p-3 text-slate-900"
+                                            />
+                                        </div>
+                                    </>
+                                );
+                            })()}
+
                             <div className="flex gap-3 pt-4">
                                 <button
                                     type="button"

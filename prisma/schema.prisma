@@ -53,7 +53,7 @@ model Bus {
   name          String
   nopol         String       @unique
   seats         Int
-  destinationId Int
+  destinationId Int?
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
   armadaId      Int?
@@ -62,7 +62,7 @@ model Bus {
   
   Armada        Armada?      @relation(fields: [armadaId], references: [id])
   transportGroup TransportGroup? @relation(fields: [transportGroupId], references: [id])
-  destination   Destination  @relation(fields: [destinationId], references: [id])
+  destination   Destination?  @relation(fields: [destinationId], references: [id])
   registrants   Registrant[]
   routes        Route[]
 }
@@ -80,6 +80,7 @@ model Armada {
   
   destination   Destination @relation(fields: [destinationId], references: [id])
   buses           Bus[]
+  registrants     Registrant[]
 }
 
 model TransportGroup {
@@ -122,6 +123,7 @@ model Route {
   price            Decimal        @default(0)
   duration         Int?           // Minutes
   departureDate    DateTime?      // Specific departure time
+  departurePoint   String?        // Titik keberangkatan / terminal
   isActive         Boolean        @default(true) 
   
   origin           Destination    @relation("RouteOrigin", fields: [originId], references: [id])
@@ -191,7 +193,10 @@ model Registrant {
   jenisKelamin    String?
   rejectionReason String?
   
+  armadaId        Int?
+  
   bus             Bus?      @relation(fields: [busId], references: [id])
+  armada          Armada?   @relation(fields: [armadaId], references: [id])
   event           Event     @relation(fields: [eventId], references: [id])
   
   segments        BookingSegment[]

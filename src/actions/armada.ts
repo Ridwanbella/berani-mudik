@@ -110,13 +110,34 @@ export async function deleteArmada(id: number) {
  */
 
 export async function createBus(formData: FormData) {
-    const name = formData.get('name') as string;
-    const nopol = formData.get('nopol') as string;
-    const seats = parseInt(formData.get('seats') as string);
-    const armadaId = parseInt(formData.get('armadaId') as string);
+    let name = formData.get('name')?.toString();
+    const nopol = formData.get('nopol')?.toString();
+    const seatsRaw = formData.get('seats')?.toString();
+    const armadaIdRaw = formData.get('armadaId')?.toString();
+
+    console.log("[createBus] Incoming Data:", { name, nopol, seatsRaw, armadaIdRaw });
+
+    if (!nopol || nopol.trim() === '') {
+        return { success: false, message: "Nomor Plat / Identitas wajib diisi." };
+    }
+
+    if (!seatsRaw || isNaN(parseInt(seatsRaw))) {
+        return { success: false, message: "Kapasitas Kursi tidak valid." };
+    }
+
+    if (!armadaIdRaw || isNaN(parseInt(armadaIdRaw))) {
+        return { success: false, message: "ID Armada tidak valid." };
+    }
+
+    // Auto-fill name with nopol if empty (Simplified Form)
+    if (!name || name.trim() === '') {
+        name = nopol;
+    }
+
+    const seats = parseInt(seatsRaw);
+    const armadaId = parseInt(armadaIdRaw);
 
     try {
-        // Validation: Capacities check?
         const armada = await prisma.armada.findUnique({
             where: { id: armadaId },
             include: { destination: true }
@@ -124,7 +145,7 @@ export async function createBus(formData: FormData) {
 
         if (!armada) return { success: false, message: "Armada tidak ditemukan." };
 
-        const bus = await prisma.bus.create({
+        await prisma.bus.create({
             data: {
                 name,
                 nopol,
@@ -140,17 +161,25 @@ export async function createBus(formData: FormData) {
 
         revalidatePath('/admin/armada');
         return { success: true };
-    } catch (error) {
+    } catch (error: any) {
         console.error("Error creating bus:", error);
-        return { success: false, message: "Gagal membuat bus. Pastikan No. Plat unik." };
+        if (error.code === 'P2002') {
+            return { success: false, message: `Gagal: Nomor Identitas '${nopol}' sudah terdaftar.` };
+        }
+        return { success: false, message: `Gagal membuat unit: ${error.message || 'Error tidak diketahui'}` };
     }
 }
 
 export async function updateBus(id: number, formData: FormData) {
-    const name = formData.get('name') as string;
+    let name = formData.get('name') as string;
     const nopol = formData.get('nopol') as string;
     const seats = parseInt(formData.get('seats') as string);
     const status = formData.get('status') as string;
+
+    // Auto-fill name
+    if (!name || name.trim() === '') {
+        name = nopol;
+    }
 
     try {
         await prisma.bus.update({
@@ -164,7 +193,10 @@ export async function updateBus(id: number, formData: FormData) {
         });
         revalidatePath('/admin/armada');
         return { success: true };
-    } catch (error) {
+    } catch (error: any) {
+        if (error.code === 'P2002') {
+            return { success: false, message: `Gagal: Nomor Plat / Identitas '${nopol}' sudah terdaftar pada unit lain.` };
+        }
         return { success: false, message: "Gagal update bus." };
     }
 }

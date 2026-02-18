@@ -46,11 +46,9 @@ export async function verifyRegistrant(id: string, status: 'Approved' | 'Rejecte
                 data: {
                     status: 'Rejected',
                     busId: null,
-                    // @ts-ignore
+                    armadaId: null,
                     seatNumber: null,
-                    // @ts-ignore
                     ticketCode: null,
-                    // @ts-ignore
                     rejectionReason: rejectionReason || 'Data tidak sesuai ketentuan.'
                 }
             });
@@ -81,8 +79,8 @@ export async function verifyRegistrant(id: string, status: 'Approved' | 'Rejecte
             return { success: true, message: 'Pendaftaran telah ditolak dengan alasan.' };
         }
 
-        // 3. Handle APPROVED flow (Transactional)
-        return await prisma.$transaction(async (tx) => {
+        // 3. Handle APPROVED flow (Transactional with extended timeout)
+        const result = await prisma.$transaction(async (tx) => {
             // Find destination
             const destination = await tx.destination.findFirst({
                 where: { name: mainRegistrant.tujuan }
@@ -156,11 +154,12 @@ export async function verifyRegistrant(id: string, status: 'Approved' | 'Rejecte
             // If no bus found, we set status to "Disetujui - Menunggu Armada"
             if (!availableBus) {
                 for (const member of groupMembers) {
-                    await (tx.registrant as any).update({
+                    await tx.registrant.update({
                         where: { id: member.id },
                         data: {
                             status: 'Disetujui - Menunggu Armada',
-                            busId: null,
+                            bus: { disconnect: true },
+                            armada: { disconnect: true },
                             seatNumber: null,
                             ticketCode: null
                         }
@@ -196,11 +195,12 @@ export async function verifyRegistrant(id: string, status: 'Approved' | 'Rejecte
                 const seatNo = lastSeat + i + 1;
                 const ticketCode = `TKT-${availableBus.nopol.replace(/\s/g, '')}-${mainRegistrant.bookingCode}-${seatNo}`;
 
-                await (tx.registrant as any).update({
+                await tx.registrant.update({
                     where: { id: member.id },
                     data: {
                         status: 'Approved',
-                        busId: availableBus.id,
+                        bus: { connect: { id: availableBus.id } },
+                        armada: availableBus.armadaId ? { connect: { id: availableBus.armadaId } } : undefined,
                         seatNumber: seatNo.toString(),
                         ticketCode: ticketCode,
                         rejectionReason: null
@@ -209,25 +209,66 @@ export async function verifyRegistrant(id: string, status: 'Approved' | 'Rejecte
             }
 
             // Update bus status if now full
-            const finalCount = availableBus.registrants.length + totalPassengers;
-            if (finalCount >= availableBus.seats) {
+            // Need to fetch latest count within tx or rely on our calculation
+            const updatedBus = await tx.bus.findUnique({
+                where: { id: availableBus.id },
+                include: { _count: { select: { registrants: { where: { status: 'Approved' } } } } }
+            });
+
+            if (updatedBus && updatedBus._count.registrants >= updatedBus.seats) {
                 await tx.bus.update({
                     where: { id: availableBus.id },
                     data: { status: 'Penuh' }
                 });
             }
 
+            // Fetch more details for the ticket return
+            const finalBus = await tx.bus.findUnique({
+                where: { id: availableBus.id },
+                include: {
+                    Armada: true,
+                    destination: true
+                }
+            });
+
+            // Fetch trip line stops for the route
+            const tripLineStop = await tx.tripLineStop.findFirst({
+                where: { destinationId: destination.id },
+                include: {
+                    tripLine: {
+                        include: {
+                            stops: {
+                                include: { destination: true },
+                                orderBy: { stopOrder: 'asc' }
+                            }
+                        }
+                    }
+                }
+            });
+
+            const routeStops = tripLineStop?.tripLine.stops.map(s => s.destination.name) || [mainRegistrant.tujuan];
+
             return {
                 success: true,
                 message: 'Pendaftaran berhasil disetujui dan dialokasikan ke armada.',
                 data: {
                     status: 'Approved',
-                    busName: availableBus.name,
-                    nopol: availableBus.nopol,
+                    busName: finalBus?.name || availableBus.name,
+                    nopol: finalBus?.nopol || availableBus.nopol,
+                    armada: finalBus?.Armada?.name || '---',
+                    terminal: finalBus?.Armada?.terminal || '---',
+                    tujuan: finalBus?.destination?.name || mainRegistrant.tujuan,
+                    routeStops,
+                    bookingCode: mainRegistrant.bookingCode,
                     totalPassengers
                 }
             };
+        }, {
+            maxWait: 10000, // 10 seconds max wait
+            timeout: 30000  // 30 seconds timeout
         });
+
+        return result;
 
     } catch (error: any) {
         console.error("Verification Error:", error);
@@ -237,5 +278,72 @@ export async function verifyRegistrant(id: string, status: 'Approved' | 'Rejecte
         revalidatePath('/admin/verifikasi');
         revalidatePath('/admin/data-pemudik');
         revalidatePath('/admin');
+    }
+}
+
+export async function revokeVerification(id: string) {
+    try {
+        const mainRegistrant = await prisma.registrant.findUnique({
+            where: { id }
+        });
+
+        if (!mainRegistrant) {
+            return { success: false, error: 'Pendaftar tidak ditemukan.' };
+        }
+
+        const primaryId = mainRegistrant.parentId || mainRegistrant.id;
+        const groupMembers = await prisma.registrant.findMany({
+            where: {
+                OR: [
+                    { id: primaryId },
+                    { parentId: primaryId }
+                ]
+            }
+        });
+
+        const affectedBusId = mainRegistrant.busId;
+
+        await prisma.registrant.updateMany({
+            where: {
+                OR: [
+                    { id: primaryId },
+                    { parentId: primaryId }
+                ]
+            },
+            data: {
+                status: 'Pending',
+                busId: null,
+                armadaId: null,
+                seatNumber: null,
+                ticketCode: null,
+                rejectionReason: null
+            }
+        });
+
+        if (affectedBusId) {
+            const bus = await prisma.bus.findUnique({
+                where: { id: affectedBusId },
+                include: {
+                    _count: {
+                        select: { registrants: { where: { status: 'Approved' } } }
+                    }
+                }
+            });
+
+            if (bus && bus.status === 'Penuh' && bus._count.registrants < bus.seats) {
+                await prisma.bus.update({
+                    where: { id: bus.id },
+                    data: { status: 'Aktif' }
+                });
+            }
+        }
+
+        revalidatePath('/admin/verifikasi');
+        revalidatePath('/admin/data-pemudik');
+        revalidatePath('/admin/armada');
+        return { success: true, message: 'Verifikasi dibatalkan, status kembali ke Pending.' };
+    } catch (error: any) {
+        console.error("Revoke Error:", error);
+        return { success: false, error: error.message || 'Gagal membatalkan verifikasi.' };
     }
 }

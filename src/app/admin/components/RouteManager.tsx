@@ -1,7 +1,11 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { ArrowRight, Edit, Trash2, Check, ChevronDown, Plus } from "lucide-react";
+import React, { useState, useEffect, useMemo } from 'react';
+import {
+    ArrowRight, Edit, Trash2, Check, ChevronDown, Plus, MapPin,
+    Bus, Ship, Search, Filter, Users, Zap,
+    AlertCircle, CheckCircle, RefreshCw, X, Route, Navigation, Calendar
+} from "lucide-react";
 import { getEventsAdmin } from '@/actions/quota';
 import { getLocations, getRoutes, upsertRoute, deleteRoute, getTransportGroups } from '@/actions/route';
 import { getBuses } from '@/actions/bus';
@@ -25,20 +29,15 @@ export default function RouteManager() {
     const [transportGroups, setTransportGroups] = useState<any[]>([]);
     const [buses, setBuses] = useState<any[]>([]);
     const [isLoading, setIsLoading] = useState(false);
-
-    // Modals
     const [showRouteModal, setShowRouteModal] = useState(false);
-
-    // Editing states
     const [editingRoute, setEditingRoute] = useState<any>(null);
-
-    // Form Helper State
     const [selectedGroupId, setSelectedGroupId] = useState<number | null>(null);
     const [isSaving, setIsSaving] = useState(false);
-
     const [confirmAction, setConfirmAction] = useState<{ type: string; id: number } | null>(null);
+    const [searchTerm, setSearchTerm] = useState('');
+    const [typeFilter, setTypeFilter] = useState('ALL');
+    const [activeTab, setActiveTab] = useState<'routes' | 'triplines'>('routes');
 
-    // Load initial data
     const loadData = async () => {
         setIsLoading(true);
         const [eventsData, gps, busesData] = await Promise.all([
@@ -50,7 +49,6 @@ export default function RouteManager() {
         setTransportGroups(gps);
         setBuses(busesData);
 
-        // Auto-select active event if none selected
         if (!selectedEventId) {
             const active = eventsData.find((e: any) => e.isActive);
             if (active) setSelectedEventId(active.id);
@@ -59,35 +57,24 @@ export default function RouteManager() {
         setIsLoading(false);
     };
 
-    useEffect(() => {
-        loadData();
-    }, []);
+    useEffect(() => { loadData(); }, []);
 
-    // Load locations and routes when event changes
     useEffect(() => {
         if (!selectedEventId) return;
         const fetchDetails = async () => {
             const locs = await getLocations();
-            const eventLocations = locs.filter((l: any) => l.eventId === selectedEventId);
-            setLocations(eventLocations);
-
-            // Fetch routes scoped to this event
+            setLocations(locs.filter((l: any) => l.eventId === selectedEventId));
             const rts = await getRoutes(selectedEventId);
             setRoutes(rts);
         };
         fetchDetails();
     }, [selectedEventId]);
 
-    // Handle initial state for Route Modal
     useEffect(() => {
-        if (editingRoute) {
-            setSelectedGroupId(editingRoute.transportGroupId);
-        } else {
-            setSelectedGroupId(null);
-        }
+        if (editingRoute) setSelectedGroupId(editingRoute.transportGroupId);
+        else setSelectedGroupId(null);
     }, [editingRoute, showRouteModal]);
 
-    // --- Route Handlers ---
     const handleSaveRoute = async (formData: FormData) => {
         if (!selectedEventId || isSaving) return;
         setIsSaving(true);
@@ -95,34 +82,22 @@ export default function RouteManager() {
             const originId = Number(formData.get('originId'));
             const destinationId = Number(formData.get('destinationId'));
             const transportGroupId = Number(formData.get('transportGroupId'));
-
-            // Single Bus (Edit Mode or Single Select)
             const busIdStr = formData.get('busId');
             const busId = busIdStr ? Number(busIdStr) : null;
-
-            // Multi Bus (Create Mode)
             const busIds = formData.getAll('busIds').map(id => Number(id));
-
-            const capacityTotal = Number(formData.get('capacityTotal'));
-            const price = Number(formData.get('price')) || 0;
-            const duration = Number(formData.get('duration')) || 0;
-            const isActive = formData.get('isActive') === 'on' || formData.get('isActive') === 'true';
-
-            const departureDateStr = formData.get('departureDate') as string;
-            const departureDate = departureDateStr ? new Date(departureDateStr) : null;
+            // Combine separate date + time inputs into a single Date
+            const dateStr = formData.get('departureDate') as string;
+            const timeStr = formData.get('departureTime') as string;
+            const departureDate = (dateStr && timeStr) ? new Date(`${dateStr}T${timeStr}`) : dateStr ? new Date(dateStr) : null;
+            const departurePoint = (formData.get('departurePoint') as string)?.trim() || null;
 
             const data = {
-                originId,
-                destinationId,
-                transportGroupId,
-                capacityTotal,
-                price,
-                duration,
-                departureDate,
-                isActive: isActive ?? true,
+                originId, destinationId, transportGroupId,
+                capacityTotal: 0, price: 0, duration: 0,
+                departureDate, departurePoint, isActive: true,
                 eventId: selectedEventId,
                 busId: busId || undefined,
-                busIds: busIds.length > 0 ? busIds : undefined // Pass array if multiple
+                busIds: busIds.length > 0 ? busIds : undefined
             };
 
             if (editingRoute) {
@@ -130,10 +105,8 @@ export default function RouteManager() {
                 setEditingRoute(null);
             } else {
                 await upsertRoute(data);
-                setShowRouteModal(false);
             }
-
-            // Refresh routes
+            setShowRouteModal(false);
             const rts = await getRoutes(selectedEventId);
             setRoutes(rts);
         } catch (e) {
@@ -152,14 +125,40 @@ export default function RouteManager() {
         setRoutes(rts);
     };
 
-    // Filter buses based on selected group
     const assignedBusIds = new Set(routes.map((r: any) => r.busId).filter(Boolean));
     const availableBuses = buses
         .filter((b: any) => b.transportGroupId === selectedGroupId)
         .filter((b: any) => !assignedBusIds.has(b.id) || b.id === editingRoute?.busId);
 
+    const origins = useMemo(() => locations.filter((l: any) => l.region === 'ORIGIN'), [locations]);
+    const destinations = useMemo(() => locations.filter((l: any) => l.region !== 'ORIGIN'), [locations]);
+
+    const filteredRoutes = useMemo(() => {
+        return routes.filter(r => {
+            const matchSearch = !searchTerm ||
+                r.origin?.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                r.destination?.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                r.transportGroup?.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                r.bus?.nopol?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                r.departurePoint?.toLowerCase().includes(searchTerm.toLowerCase());
+            const matchType = typeFilter === 'ALL' || r.transportGroup?.type === typeFilter;
+            return matchSearch && matchType;
+        });
+    }, [routes, searchTerm, typeFilter]);
+
+    const stats = useMemo(() => {
+        const totalCapacity = routes.reduce((s, r) => s + (r.capacityTotal || 0), 0);
+        const totalUsed = routes.reduce((s, r) => s + (r.capacityUsed || 0), 0);
+        const busRoutes = routes.filter(r => r.transportGroup?.type === 'BUS').length;
+        const shipRoutes = routes.filter(r => r.transportGroup?.type === 'SHIP').length;
+        return { totalCapacity, totalUsed, busRoutes, shipRoutes };
+    }, [routes]);
+
+    const selectedEvent = events.find(e => e.id === selectedEventId);
+
     return (
-        <div className="space-y-8">
+        <div className="space-y-6">
+            {/* Standard EventSelector — same as Lokasi page */}
             <EventSelector
                 events={events}
                 selectedId={selectedEventId}
@@ -167,211 +166,563 @@ export default function RouteManager() {
             />
 
             {selectedEventId && (
-                <div className="space-y-8">
-                    {/* ROUTES COLUMN */}
-                    <div className="space-y-4">
-                        <div className="flex justify-between items-center">
-                            <h4 className="font-black text-slate-900 flex items-center gap-2 text-lg">
-                                <ArrowRight size={20} className="text-green-600" /> Rute Perjalanan ({routes.length})
-                            </h4>
-                            <button onClick={() => setShowRouteModal(true)} className="text-sm font-bold bg-green-50 text-green-600 px-4 py-2 rounded-xl hover:bg-green-100 transition-colors uppercase tracking-wider flex items-center gap-2 shadow-sm">
-                                <Plus size={16} /> Tambah Rute
-                            </button>
+                <>
+                    {/* Stats Cards */}
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                        <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4">
+                            <div className="flex items-center gap-3">
+                                <div className="p-2.5 bg-blue-50 rounded-xl"><Route size={18} className="text-blue-600" /></div>
+                                <div>
+                                    <div className="text-2xl font-black text-slate-900">{routes.length}</div>
+                                    <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Total Rute</div>
+                                </div>
+                            </div>
                         </div>
+                        <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4">
+                            <div className="flex items-center gap-3">
+                                <div className="p-2.5 bg-indigo-50 rounded-xl"><Bus size={18} className="text-indigo-600" /></div>
+                                <div>
+                                    <div className="text-2xl font-black text-slate-900">{stats.busRoutes}</div>
+                                    <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Rute Bus</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4">
+                            <div className="flex items-center gap-3">
+                                <div className="p-2.5 bg-cyan-50 rounded-xl"><Ship size={18} className="text-cyan-600" /></div>
+                                <div>
+                                    <div className="text-2xl font-black text-slate-900">{stats.shipRoutes}</div>
+                                    <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Rute Kapal</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4">
+                            <div className="flex items-center gap-3">
+                                <div className="p-2.5 bg-green-50 rounded-xl"><Users size={18} className="text-green-600" /></div>
+                                <div>
+                                    <div className="text-2xl font-black text-slate-900">
+                                        {stats.totalUsed}<span className="text-sm text-slate-400 font-bold">/{stats.totalCapacity}</span>
+                                    </div>
+                                    <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Terisi</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
 
-                        <div className="bg-white rounded-2xl border border-slate-100 overflow-hidden shadow-sm">
-                            <div className="overflow-x-auto">
-                                <table className="w-full text-left text-sm">
-                                    <thead className="bg-slate-50/50">
-                                        <tr>
-                                            <th className="p-4 text-left font-black text-slate-400 uppercase tracking-widest text-xs">Asal</th>
-                                            <th className="p-4 text-left font-black text-slate-400 uppercase tracking-widest text-xs">Tujuan</th>
-                                            <th className="p-4 text-left font-black text-slate-400 uppercase tracking-widest text-xs">Waktu Berangkat</th>
-                                            <th className="p-4 text-left font-black text-slate-400 uppercase tracking-widest text-xs">Armada</th>
-                                            <th className="p-4 text-center font-black text-slate-400 uppercase tracking-widest text-xs">Kapasitas</th>
-                                            <th className="p-4 text-right font-black text-slate-400 uppercase tracking-widest text-xs">Aksi</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody className="divide-y divide-slate-50">
-                                        {routes.map(route => (
-                                            <tr key={route.id} className="hover:bg-slate-50/50 transition-colors">
-                                                <td className="p-4 text-slate-600 font-bold">{route.origin.name}</td>
-                                                <td className="p-4 font-bold text-slate-800">{route.destination.name}</td>
-                                                <td className="p-4 text-slate-600 text-xs font-medium">
-                                                    {route.departureDate ? new Date(route.departureDate).toLocaleString('id-ID', {
-                                                        weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'
-                                                    }) : '-'}
-                                                </td>
-                                                <td className="p-4">
-                                                    <div className="flex flex-col">
-                                                        <span className="text-xs font-black text-slate-700 uppercase tracking-wide">{route.transportGroup?.name}</span>
-                                                        <div className="flex items-center gap-1 text-[10px] text-slate-500 font-medium mt-0.5">
-                                                            <span>{route.transportGroup?.type}</span>
-                                                            {route.bus ? (
-                                                                <span className="text-blue-600 font-bold">• {route.bus.name} ({route.bus.nopol})</span>
+                    {/* Tabs */}
+                    <div className="flex gap-1 bg-slate-100 p-1 rounded-xl w-fit">
+                        <button
+                            onClick={() => setActiveTab('routes')}
+                            className={`px-5 py-2 rounded-lg text-sm font-bold transition-all ${activeTab === 'routes' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+                        >
+                            Rute Perjalanan
+                        </button>
+                        <button
+                            onClick={() => setActiveTab('triplines')}
+                            className={`px-5 py-2 rounded-lg text-sm font-bold transition-all ${activeTab === 'triplines' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+                        >
+                            Koridor / Trip Line
+                        </button>
+                    </div>
+
+                    {activeTab === 'routes' && (
+                        <div className="space-y-4">
+                            {/* Toolbar */}
+                            <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center justify-between">
+                                <div className="flex flex-wrap gap-2 flex-1">
+                                    <div className="relative flex-1 min-w-[200px]">
+                                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
+                                        <input
+                                            type="text"
+                                            placeholder="Cari rute, armada, plat, terminal..."
+                                            value={searchTerm}
+                                            onChange={e => setSearchTerm(e.target.value)}
+                                            className="w-full pl-9 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                                        />
+                                    </div>
+                                    <div className="relative">
+                                        <Filter className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={14} />
+                                        <select
+                                            value={typeFilter}
+                                            onChange={e => setTypeFilter(e.target.value)}
+                                            className="pl-9 pr-8 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none appearance-none cursor-pointer font-bold text-slate-700"
+                                        >
+                                            <option value="ALL">Semua Tipe</option>
+                                            <option value="BUS">Bus Darat</option>
+                                            <option value="SHIP">Kapal Laut</option>
+                                        </select>
+                                        <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" size={14} />
+                                    </div>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <button onClick={loadData} className="p-2.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-xl transition-colors border border-slate-200 bg-white" title="Refresh">
+                                        <RefreshCw size={16} className={isLoading ? 'animate-spin' : ''} />
+                                    </button>
+                                    <button
+                                        onClick={() => { setEditingRoute(null); setShowRouteModal(true); }}
+                                        className="bg-blue-600 text-white px-5 py-2.5 rounded-xl font-bold hover:bg-blue-700 shadow-lg shadow-blue-600/20 transition-all flex items-center gap-2 text-sm whitespace-nowrap"
+                                    >
+                                        <Plus size={18} /> Tambah Rute
+                                    </button>
+                                </div>
+                            </div>
+
+                            {/* Loading */}
+                            {isLoading ? (
+                                <div className="flex items-center justify-center py-16 text-slate-400">
+                                    <RefreshCw size={24} className="animate-spin mr-2" /> Memuat data...
+                                </div>
+                            ) : filteredRoutes.length === 0 ? (
+                                <div className="text-center py-16 border-2 border-dashed border-slate-200 rounded-2xl bg-slate-50/50">
+                                    <Route size={40} className="mx-auto text-slate-300 mb-3" />
+                                    <p className="font-bold text-slate-500">
+                                        {searchTerm || typeFilter !== 'ALL' ? 'Tidak ada rute yang sesuai filter.' : 'Belum ada rute. Tambahkan rute baru.'}
+                                    </p>
+                                    {!searchTerm && typeFilter === 'ALL' && (
+                                        <button
+                                            onClick={() => { setEditingRoute(null); setShowRouteModal(true); }}
+                                            className="mt-4 bg-blue-600 text-white px-5 py-2.5 rounded-xl font-bold hover:bg-blue-700 transition-all text-sm inline-flex items-center gap-2"
+                                        >
+                                            <Plus size={16} /> Tambah Rute Pertama
+                                        </button>
+                                    )}
+                                </div>
+                            ) : (
+                                <>
+                                    {/* Desktop Table */}
+                                    <div className="hidden md:block bg-white rounded-2xl border border-slate-100 overflow-hidden shadow-sm">
+                                        <div className="overflow-x-auto">
+                                            <table className="w-full text-left text-sm">
+                                                <thead className="bg-slate-50/80 border-b border-slate-100">
+                                                    <tr>
+                                                        <th className="px-5 py-3.5 font-black text-slate-400 uppercase tracking-widest text-[10px]">Asal → Tujuan</th>
+                                                        <th className="px-5 py-3.5 font-black text-slate-400 uppercase tracking-widest text-[10px]">Titik Keberangkatan</th>
+                                                        <th className="px-5 py-3.5 font-black text-slate-400 uppercase tracking-widest text-[10px]">Armada / Unit</th>
+                                                        <th className="px-5 py-3.5 font-black text-slate-400 uppercase tracking-widest text-[10px]">Tgl & Waktu</th>
+                                                        <th className="px-5 py-3.5 text-center font-black text-slate-400 uppercase tracking-widest text-[10px]">Kapasitas</th>
+                                                        <th className="px-5 py-3.5 text-center font-black text-slate-400 uppercase tracking-widest text-[10px]">Status</th>
+                                                        <th className="px-5 py-3.5 text-right font-black text-slate-400 uppercase tracking-widest text-[10px]">Aksi</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody className="divide-y divide-slate-50">
+                                                    {filteredRoutes.map(route => {
+                                                        const isShip = route.transportGroup?.type === 'SHIP';
+                                                        const fillPct = route.capacityTotal > 0 ? Math.min((route.capacityUsed / route.capacityTotal) * 100, 100) : 0;
+                                                        const isFull = fillPct >= 100;
+                                                        return (
+                                                            <tr key={route.id} className="hover:bg-slate-50/50 transition-colors group">
+                                                                <td className="px-5 py-4">
+                                                                    <div className="flex items-center gap-2">
+                                                                        <div className="flex flex-col">
+                                                                            <span className="text-[10px] text-slate-400 font-bold uppercase">Dari</span>
+                                                                            <span className="font-black text-slate-700 text-sm">{route.origin?.name}</span>
+                                                                        </div>
+                                                                        <ArrowRight size={14} className="text-blue-400 shrink-0" />
+                                                                        <div className="flex flex-col">
+                                                                            <span className="text-[10px] text-slate-400 font-bold uppercase">Ke</span>
+                                                                            <span className="font-black text-slate-900 text-sm">{route.destination?.name}</span>
+                                                                        </div>
+                                                                    </div>
+                                                                </td>
+                                                                <td className="px-5 py-4">
+                                                                    {route.departurePoint ? (
+                                                                        <div className="flex items-center gap-1.5">
+                                                                            <Navigation size={13} className="text-green-500 shrink-0" />
+                                                                            <span className="text-sm font-bold text-slate-700">{route.departurePoint}</span>
+                                                                        </div>
+                                                                    ) : (
+                                                                        <span className="text-xs text-slate-300 italic">—</span>
+                                                                    )}
+                                                                </td>
+                                                                <td className="px-5 py-4">
+                                                                    <div className="flex items-center gap-2">
+                                                                        <div className={`p-1.5 rounded-lg ${isShip ? 'bg-cyan-50' : 'bg-blue-50'}`}>
+                                                                            {isShip ? <Ship size={13} className="text-cyan-600" /> : <Bus size={13} className="text-blue-600" />}
+                                                                        </div>
+                                                                        <div>
+                                                                            <div className="font-bold text-slate-800 text-sm">{route.transportGroup?.name}</div>
+                                                                            {route.bus ? (
+                                                                                <div className="text-[11px] text-blue-600 font-bold font-mono">{route.bus.nopol}</div>
+                                                                            ) : (
+                                                                                <div className="text-[11px] text-slate-400 italic">Belum ada unit</div>
+                                                                            )}
+                                                                        </div>
+                                                                    </div>
+                                                                </td>
+                                                                <td className="px-5 py-4">
+                                                                    {route.departureDate ? (
+                                                                        <div className="flex flex-col">
+                                                                            <span className="text-sm font-bold text-slate-700">
+                                                                                {new Date(route.departureDate).toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}
+                                                                            </span>
+                                                                            <span className="text-xs text-slate-400 font-medium">
+                                                                                🕐 {new Date(route.departureDate).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} WITA
+                                                                            </span>
+                                                                        </div>
+                                                                    ) : (
+                                                                        <span className="text-slate-300 text-xs italic">Belum diatur</span>
+                                                                    )}
+                                                                </td>
+                                                                <td className="px-5 py-4 text-center">
+                                                                    <div className="flex flex-col items-center gap-1 min-w-[80px]">
+                                                                        <span className="text-sm font-bold text-slate-700">
+                                                                            {route.capacityUsed} <span className="text-slate-400 font-normal">/</span> {route.capacityTotal}
+                                                                        </span>
+                                                                        <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                                                                            <div
+                                                                                className={`h-full rounded-full transition-all ${isFull ? 'bg-red-500' : fillPct > 70 ? 'bg-amber-500' : 'bg-green-500'}`}
+                                                                                style={{ width: `${fillPct}%` }}
+                                                                            />
+                                                                        </div>
+                                                                    </div>
+                                                                </td>
+                                                                <td className="px-5 py-4 text-center">
+                                                                    <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${isFull ? 'bg-red-50 text-red-600' : route.isActive ? 'bg-green-50 text-green-600' : 'bg-slate-100 text-slate-500'
+                                                                        }`}>
+                                                                        {isFull ? <AlertCircle size={10} /> : <CheckCircle size={10} />}
+                                                                        {isFull ? 'Penuh' : route.isActive ? 'Aktif' : 'Nonaktif'}
+                                                                    </span>
+                                                                </td>
+                                                                <td className="px-5 py-4 text-right">
+                                                                    <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                                                        <button
+                                                                            onClick={() => { setEditingRoute(route); setShowRouteModal(true); }}
+                                                                            className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                                                                        >
+                                                                            <Edit size={15} />
+                                                                        </button>
+                                                                        <button
+                                                                            onClick={() => setConfirmAction({ type: 'deleteRoute', id: route.id })}
+                                                                            className="p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+                                                                        >
+                                                                            <Trash2 size={15} />
+                                                                        </button>
+                                                                    </div>
+                                                                </td>
+                                                            </tr>
+                                                        );
+                                                    })}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+
+                                    {/* Mobile Cards */}
+                                    <div className="md:hidden space-y-3">
+                                        {filteredRoutes.map(route => {
+                                            const isShip = route.transportGroup?.type === 'SHIP';
+                                            const fillPct = route.capacityTotal > 0 ? Math.min((route.capacityUsed / route.capacityTotal) * 100, 100) : 0;
+                                            const isFull = fillPct >= 100;
+                                            return (
+                                                <div key={route.id} className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4">
+                                                    <div className="flex items-center justify-between mb-3">
+                                                        <div className="flex items-center gap-2 flex-1 min-w-0">
+                                                            <MapPin size={14} className="text-slate-400 shrink-0" />
+                                                            <span className="font-bold text-slate-700 text-sm truncate">{route.origin?.name}</span>
+                                                            <ArrowRight size={14} className="text-blue-400 shrink-0" />
+                                                            <span className="font-black text-slate-900 text-sm truncate">{route.destination?.name}</span>
+                                                        </div>
+                                                        <span className={`ml-2 shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${isFull ? 'bg-red-50 text-red-600' : 'bg-green-50 text-green-600'
+                                                            }`}>
+                                                            {isFull ? 'Penuh' : 'Aktif'}
+                                                        </span>
+                                                    </div>
+
+                                                    {/* Departure Point */}
+                                                    {route.departurePoint && (
+                                                        <div className="flex items-center gap-1.5 mb-2 bg-green-50 rounded-lg px-3 py-1.5">
+                                                            <Navigation size={12} className="text-green-600 shrink-0" />
+                                                            <span className="text-xs font-bold text-green-700">{route.departurePoint}</span>
+                                                        </div>
+                                                    )}
+
+                                                    <div className="grid grid-cols-2 gap-2 mb-3">
+                                                        <div className="bg-slate-50 rounded-xl p-2.5">
+                                                            <div className="text-[10px] text-slate-400 font-bold uppercase tracking-wider mb-0.5">Armada</div>
+                                                            <div className="flex items-center gap-1.5">
+                                                                {isShip ? <Ship size={12} className="text-cyan-600" /> : <Bus size={12} className="text-blue-600" />}
+                                                                <span className="text-xs font-bold text-slate-700 truncate">{route.transportGroup?.name}</span>
+                                                            </div>
+                                                            {route.bus && <div className="text-[10px] text-blue-600 font-bold font-mono mt-0.5">{route.bus.nopol}</div>}
+                                                        </div>
+                                                        <div className="bg-slate-50 rounded-xl p-2.5">
+                                                            <div className="text-[10px] text-slate-400 font-bold uppercase tracking-wider mb-0.5">Berangkat</div>
+                                                            {route.departureDate ? (
+                                                                <div>
+                                                                    <div className="text-xs font-bold text-slate-700">
+                                                                        {new Date(route.departureDate).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}
+                                                                    </div>
+                                                                    <div className="text-[10px] text-slate-500 font-medium">
+                                                                        🕐 {new Date(route.departureDate).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} WITA
+                                                                    </div>
+                                                                </div>
                                                             ) : (
-                                                                <span className="italic opacity-60">• Any Bus</span>
+                                                                <span className="text-xs text-slate-400 italic">-</span>
                                                             )}
                                                         </div>
                                                     </div>
-                                                </td>
-                                                <td className="p-4 text-center">
-                                                    <div className="flex flex-col items-center max-w-[80px] mx-auto">
-                                                        <span className="text-xs font-bold text-slate-700 mb-1">
-                                                            {route.capacityUsed} <span className="text-slate-400">/</span> {route.capacityTotal}
-                                                        </span>
-                                                        <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+
+                                                    <div className="mb-3">
+                                                        <div className="flex justify-between text-[10px] font-bold text-slate-500 mb-1">
+                                                            <span>Kapasitas</span>
+                                                            <span>{route.capacityUsed}/{route.capacityTotal} kursi</span>
+                                                        </div>
+                                                        <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
                                                             <div
-                                                                className={`h-full rounded-full ${route.capacityUsed >= route.capacityTotal ? 'bg-red-500' : 'bg-green-500'}`}
-                                                                style={{ width: `${Math.min((route.capacityUsed / route.capacityTotal) * 100, 100)}%` }}
-                                                            ></div>
+                                                                className={`h-full rounded-full ${isFull ? 'bg-red-500' : fillPct > 70 ? 'bg-amber-500' : 'bg-green-500'}`}
+                                                                style={{ width: `${fillPct}%` }}
+                                                            />
                                                         </div>
                                                     </div>
-                                                </td>
-                                                <td className="p-4 text-right">
-                                                    <div className="flex justify-end gap-2">
+
+                                                    <div className="flex gap-2">
                                                         <button
                                                             onClick={() => { setEditingRoute(route); setShowRouteModal(true); }}
-                                                            className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
-                                                            title="Edit Rute"
+                                                            className="flex-1 py-2 text-sm font-bold text-blue-600 bg-blue-50 rounded-xl hover:bg-blue-100 transition-colors flex items-center justify-center gap-1.5"
                                                         >
-                                                            <Edit size={16} />
+                                                            <Edit size={14} /> Edit
                                                         </button>
                                                         <button
                                                             onClick={() => setConfirmAction({ type: 'deleteRoute', id: route.id })}
-                                                            className="p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
-                                                            title="Hapus Rute"
+                                                            className="flex-1 py-2 text-sm font-bold text-red-500 bg-red-50 rounded-xl hover:bg-red-100 transition-colors flex items-center justify-center gap-1.5"
                                                         >
-                                                            <Trash2 size={16} />
+                                                            <Trash2 size={14} /> Hapus
                                                         </button>
                                                     </div>
-                                                </td>
-                                            </tr>
-                                        ))}
-                                        {routes.length === 0 && (
-                                            <tr>
-                                                <td colSpan={6} className="p-8 text-center text-slate-400 italic font-medium">
-                                                    Belum ada rute. Tambahkan rute baru.
-                                                </td>
-                                            </tr>
-                                        )}
-                                    </tbody>
-                                </table>
-                            </div>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                </>
+                            )}
                         </div>
-                    </div>
+                    )}
 
-                    {/* TRIP LINES SECTION */}
-                    <div className="pt-8 border-t border-slate-200 border-dashed">
-                        <TripLineManager eventId={selectedEventId} locations={locations} />
-                    </div>
-                </div>
+                    {activeTab === 'triplines' && (
+                        <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-6">
+                            <TripLineManager eventId={selectedEventId} locations={locations} />
+                        </div>
+                    )}
+                </>
             )}
 
+            {/* Route Modal */}
             {(showRouteModal || editingRoute) && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
-                    <div className="bg-white p-8 rounded-3xl w-full max-w-md max-h-[90vh] overflow-y-auto shadow-2xl relative">
-                        <div className="absolute top-0 left-0 w-full h-2 bg-blue-600" />
-                        <h3 className="text-xl font-bold mb-6 text-slate-900">{editingRoute ? 'Edit Rute' : 'Tambah Rute Perjalanan'}</h3>
-                        <form action={handleSaveRoute} className="space-y-4">
-                            <div>
-                                <label className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5 block">Asal</label>
-                                <div className="relative">
-                                    <select name="originId" required defaultValue={editingRoute?.originId} className="w-full border-slate-200 border rounded-xl p-3 bg-white text-slate-900 font-bold focus:ring-2 focus:ring-blue-100 focus:border-blue-500 outline-none transition-all appearance-none">
-                                        <option value="">Pilih Asal</option>
-                                        {locations.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
-                                    </select>
-                                    <ChevronDown className="absolute right-3 top-3.5 text-slate-400 pointer-events-none" size={16} />
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+                    <div className="bg-white rounded-3xl w-full max-w-lg max-h-[92vh] overflow-y-auto shadow-2xl">
+                        {/* Modal Header */}
+                        <div className={`p-6 pb-4 border-b border-slate-100 ${editingRoute ? 'bg-amber-50' : 'bg-blue-50'}`}>
+                            <div className="flex items-center justify-between">
+                                <div>
+                                    <h3 className="text-xl font-black text-slate-900">
+                                        {editingRoute ? '✏️ Edit Rute' : '➕ Tambah Rute Baru'}
+                                    </h3>
+                                    <p className="text-xs text-slate-500 font-medium mt-0.5">
+                                        {selectedEvent?.name}
+                                    </p>
                                 </div>
+                                <button
+                                    onClick={() => { setShowRouteModal(false); setEditingRoute(null); }}
+                                    className="p-2 text-slate-400 hover:text-slate-600 hover:bg-white rounded-xl transition-colors"
+                                >
+                                    <X size={20} />
+                                </button>
                             </div>
+                        </div>
+
+                        <form action={handleSaveRoute} className="p-6 space-y-5">
+                            {/* Origin */}
                             <div>
-                                <label className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5 block">Tujuan</label>
+                                <label className="text-xs font-black text-slate-500 uppercase tracking-widest mb-2 flex items-center gap-1.5">
+                                    <MapPin size={12} className="text-green-500" /> Kota / Wilayah Asal
+                                </label>
                                 <div className="relative">
-                                    <select name="destinationId" required defaultValue={editingRoute?.destinationId} className="w-full border-slate-200 border rounded-xl p-3 bg-white text-slate-900 font-bold focus:ring-2 focus:ring-blue-100 focus:border-blue-500 outline-none transition-all appearance-none">
-                                        <option value="">Pilih Tujuan</option>
-                                        {locations.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
+                                    <select
+                                        name="originId"
+                                        required
+                                        defaultValue={editingRoute?.originId || ''}
+                                        className="w-full border border-slate-200 rounded-xl p-3.5 bg-white text-slate-900 font-bold focus:ring-2 focus:ring-blue-100 focus:border-blue-500 outline-none transition-all appearance-none text-sm"
+                                    >
+                                        <option value="">-- Pilih Kota Asal --</option>
+                                        {origins.map((l: any) => (
+                                            <option key={l.id} value={l.id}>{l.name}</option>
+                                        ))}
                                     </select>
-                                    <ChevronDown className="absolute right-3 top-3.5 text-slate-400 pointer-events-none" size={16} />
+                                    <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" size={16} />
                                 </div>
+                                {origins.length === 0 && (
+                                    <p className="text-[11px] text-amber-600 font-bold mt-1.5 flex items-center gap-1">
+                                        <AlertCircle size={11} /> Belum ada lokasi asal. Tambahkan di halaman Lokasi.
+                                    </p>
+                                )}
                             </div>
+
+                            {/* Destination */}
                             <div>
-                                <label className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5 block">Grup Transport</label>
+                                <label className="text-xs font-black text-slate-500 uppercase tracking-widest mb-2 flex items-center gap-1.5">
+                                    <MapPin size={12} className="text-red-500" /> Kota / Wilayah Tujuan
+                                </label>
+                                <div className="relative">
+                                    <select
+                                        name="destinationId"
+                                        required
+                                        defaultValue={editingRoute?.destinationId || ''}
+                                        className="w-full border border-slate-200 rounded-xl p-3.5 bg-white text-slate-900 font-bold focus:ring-2 focus:ring-blue-100 focus:border-blue-500 outline-none transition-all appearance-none text-sm"
+                                    >
+                                        <option value="">-- Pilih Kota Tujuan --</option>
+                                        {destinations.map((l: any) => (
+                                            <option key={l.id} value={l.id}>{l.name}</option>
+                                        ))}
+                                    </select>
+                                    <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" size={16} />
+                                </div>
+                                {destinations.length === 0 && (
+                                    <p className="text-[11px] text-amber-600 font-bold mt-1.5 flex items-center gap-1">
+                                        <AlertCircle size={11} /> Belum ada lokasi tujuan. Tambahkan di halaman Lokasi.
+                                    </p>
+                                )}
+                            </div>
+
+                            {/* Departure Point */}
+                            <div>
+                                <label className="text-xs font-black text-slate-500 uppercase tracking-widest mb-2 flex items-center gap-1.5">
+                                    <Navigation size={12} className="text-green-600" /> Titik Keberangkatan
+                                    <span className="text-slate-300 font-normal normal-case tracking-normal">(Terminal / Pelabuhan)</span>
+                                </label>
+                                <input
+                                    name="departurePoint"
+                                    type="text"
+                                    defaultValue={editingRoute?.departurePoint || ''}
+                                    placeholder="Contoh: Terminal Mamboro, Pelabuhan Pantoloan"
+                                    className="w-full border border-slate-200 rounded-xl p-3.5 text-slate-900 font-bold focus:ring-2 focus:ring-blue-100 focus:border-blue-500 outline-none transition-all text-sm placeholder:font-normal placeholder:text-slate-400"
+                                />
+                                <p className="text-[10px] text-slate-400 mt-1.5 font-medium">
+                                    Isi nama terminal, pelabuhan, atau titik kumpul keberangkatan.
+                                </p>
+                            </div>
+
+                            {/* Departure Date & Time — split into two clean inputs */}
+                            <div>
+                                <label className="text-xs font-black text-slate-500 uppercase tracking-widest mb-2 flex items-center gap-1.5">
+                                    <Calendar size={12} className="text-blue-500" /> Tanggal & Waktu Keberangkatan
+                                </label>
+                                <div className="grid grid-cols-2 gap-3">
+                                    <div className="relative">
+                                        <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none text-xs font-bold">📅</span>
+                                        <input
+                                            name="departureDate"
+                                            type="date"
+                                            required
+                                            defaultValue={editingRoute?.departureDate ? new Date(editingRoute.departureDate).toISOString().slice(0, 10) : ''}
+                                            className="w-full border border-slate-200 rounded-xl pl-9 pr-3.5 py-3.5 text-slate-900 font-bold focus:ring-2 focus:ring-blue-100 focus:border-blue-500 outline-none transition-all text-sm bg-white cursor-pointer"
+                                        />
+                                    </div>
+                                    <div className="relative">
+                                        <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none text-xs font-bold">🕐</span>
+                                        <input
+                                            name="departureTime"
+                                            type="time"
+                                            required
+                                            defaultValue={editingRoute?.departureDate ? new Date(editingRoute.departureDate).toISOString().slice(11, 16) : ''}
+                                            className="w-full border border-slate-200 rounded-xl pl-9 pr-3.5 py-3.5 text-slate-900 font-bold focus:ring-2 focus:ring-blue-100 focus:border-blue-500 outline-none transition-all text-sm bg-white cursor-pointer"
+                                        />
+                                    </div>
+                                </div>
+                                <p className="text-[10px] text-slate-400 mt-1.5 font-medium">
+                                    Pilih tanggal dan jam keberangkatan. Klik kolom untuk membuka picker.
+                                </p>
+                            </div>
+
+                            {/* Transport Group */}
+                            <div>
+                                <label className="text-xs font-black text-slate-500 uppercase tracking-widest mb-2 flex items-center gap-1.5">
+                                    <Bus size={12} className="text-blue-500" /> Grup Armada
+                                </label>
                                 <div className="relative">
                                     <select
                                         name="transportGroupId"
                                         required
                                         value={selectedGroupId || ''}
-                                        onChange={(e) => setSelectedGroupId(Number(e.target.value))}
-                                        className="w-full border-slate-200 border rounded-xl p-3 bg-white text-slate-900 font-bold focus:ring-2 focus:ring-blue-100 focus:border-blue-500 outline-none transition-all appearance-none"
+                                        onChange={e => setSelectedGroupId(Number(e.target.value))}
+                                        className="w-full border border-slate-200 rounded-xl p-3.5 bg-white text-slate-900 font-bold focus:ring-2 focus:ring-blue-100 focus:border-blue-500 outline-none transition-all appearance-none text-sm"
                                     >
                                         <option value="">-- Pilih Grup Armada --</option>
-                                        {transportGroups.map(g => <option key={g.id} value={g.id}>{g.name} ({g.type})</option>)}
+                                        {transportGroups.map(g => (
+                                            <option key={g.id} value={g.id}>
+                                                {g.type === 'SHIP' ? '🚢' : '🚌'} {g.name} ({g.buses?.length || 0} unit)
+                                            </option>
+                                        ))}
                                     </select>
-                                    <ChevronDown className="absolute right-3 top-3.5 text-slate-400 pointer-events-none" size={16} />
+                                    <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" size={16} />
                                 </div>
+                                {transportGroups.length === 0 && (
+                                    <p className="text-[11px] text-amber-600 font-bold mt-1.5 flex items-center gap-1">
+                                        <AlertCircle size={11} /> Belum ada armada. Tambahkan di halaman Armada.
+                                    </p>
+                                )}
                             </div>
 
-                            {/* Bus Selection - Conditional */}
+                            {/* Bus Selection */}
                             {selectedGroupId && (
-                                <div className="bg-slate-50 p-4 rounded-xl border border-slate-100">
-                                    <label className="text-xs font-bold text-blue-600 mb-2 block uppercase tracking-wider">
-                                        Pilih Armada {editingRoute ? '(Edit Bus)' : '(Bisa Banyak)'}
+                                <div className="bg-slate-50 rounded-2xl border border-slate-200 p-4">
+                                    <label className="text-xs font-black text-blue-600 mb-3 flex items-center gap-1.5 uppercase tracking-widest">
+                                        <Zap size={12} /> Pilih Unit {editingRoute ? '(Opsional)' : '(Bisa Pilih Banyak)'}
                                     </label>
 
-                                    {!editingRoute ? (
-                                        // CREATE MODE - Multi Select Combo Box
-                                        <MultiSelectBus
-                                            buses={availableBuses}
-                                            name="busIds" // Using singular name to match backend expectation if it expects array
-                                        />
-                                    ) : (
-                                        // EDIT MODE - Single Select
+                                    {availableBuses.length === 0 ? (
+                                        <div className="text-center py-4 text-xs text-slate-400 font-bold">
+                                            Tidak ada unit tersedia di grup ini.
+                                            <br /><span className="font-normal">Tambahkan unit di halaman Armada.</span>
+                                        </div>
+                                    ) : editingRoute ? (
                                         <div className="relative">
                                             <select
                                                 name="busId"
                                                 defaultValue={editingRoute?.busId || ''}
-                                                className="w-full border rounded-lg p-2.5 bg-white text-sm font-bold text-slate-700 appearance-none"
+                                                className="w-full border border-slate-200 rounded-xl p-3 bg-white text-sm font-bold text-slate-700 appearance-none focus:ring-2 focus:ring-blue-100 focus:border-blue-500 outline-none"
                                             >
-                                                <option value="">-- Ganti Bus --</option>
-                                                <option value="">(Lepas Bus)</option>
+                                                <option value="">-- Tidak ada / Lepas Unit --</option>
                                                 {availableBuses.map(b => (
-                                                    <option key={b.id} value={b.id}>{b.name} - {b.nopol} ({b.seats} Kursi)</option>
+                                                    <option key={b.id} value={b.id}>{b.nopol} — {b.seats} kursi</option>
                                                 ))}
                                             </select>
-                                            <ChevronDown className="absolute right-3 top-3 text-slate-400 pointer-events-none" size={16} />
+                                            <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" size={14} />
                                         </div>
+                                    ) : (
+                                        <MultiSelectBus buses={availableBuses} name="busIds" />
                                     )}
                                 </div>
                             )}
 
-                            {/* Departure Date */}
-                            <div>
-                                <label className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5 block">Waktu Keberangkatan</label>
-                                <input
-                                    name="departureDate"
-                                    type="datetime-local"
-                                    required
-                                    defaultValue={editingRoute?.departureDate ? new Date(editingRoute.departureDate).toISOString().slice(0, 16) : ''}
-                                    className="w-full border-slate-200 border rounded-xl p-3 text-slate-900 font-bold focus:ring-2 focus:ring-blue-100 focus:border-blue-500 outline-none transition-all"
-                                />
-                            </div>
-
-                            <div className="bg-blue-50 p-4 rounded-xl border border-blue-100 text-xs text-blue-800">
-                                <p className="font-bold flex items-center gap-1 mb-1"><span className="text-lg">ℹ️</span> Catatan:</p>
-                                <ul className="list-disc pl-4 space-y-1 font-medium opacity-80">
-                                    <li>Kapasitas otomatis mengikuti kursi armada.</li>
-                                    <li>Harga tiket gratis (Rp 0).</li>
-                                    <li>Rute otomatis aktif.</li>
+                            {/* Info Box */}
+                            <div className="bg-blue-50 border border-blue-100 rounded-xl p-4 text-xs text-blue-700">
+                                <p className="font-black mb-1.5 flex items-center gap-1.5"><Zap size={12} /> Informasi Otomatis:</p>
+                                <ul className="space-y-1 font-medium opacity-80 list-disc pl-4">
+                                    <li>Kapasitas mengikuti jumlah kursi unit yang dipilih</li>
+                                    <li>Tiket gratis (Rp 0)</li>
+                                    <li>Rute langsung aktif setelah disimpan</li>
                                 </ul>
                                 <input type="hidden" name="price" value="0" />
                                 <input type="hidden" name="duration" value="0" />
                                 <input type="hidden" name="isActive" value="true" />
                             </div>
 
-                            <div className="flex gap-3 pt-4">
-                                <button type="button" onClick={() => { setShowRouteModal(false); setEditingRoute(null); }} className="flex-1 py-3 font-bold text-slate-500 hover:bg-slate-50 rounded-xl transition-colors">Batal</button>
-                                <button disabled={isSaving} className={`flex-1 py-3 rounded-xl font-bold ${isSaving ? 'bg-slate-400 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700 shadow-lg shadow-blue-600/20'} text-white transition-all`}>
-                                    {isSaving ? 'Menyimpan...' : 'Simpan'}
+                            {/* Buttons */}
+                            <div className="flex gap-3 pt-2">
+                                <button
+                                    type="button"
+                                    onClick={() => { setShowRouteModal(false); setEditingRoute(null); }}
+                                    className="flex-1 py-3.5 font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors"
+                                >
+                                    Batal
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={isSaving}
+                                    className={`flex-1 py-3.5 rounded-xl font-bold text-white transition-all flex items-center justify-center gap-2 ${isSaving ? 'bg-slate-400 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700 shadow-lg shadow-blue-600/20'
+                                        }`}
+                                >
+                                    {isSaving ? <><RefreshCw size={16} className="animate-spin" /> Menyimpan...</> : <><Check size={16} /> Simpan Rute</>}
                                 </button>
                             </div>
                         </form>
@@ -386,7 +737,7 @@ export default function RouteManager() {
                     if (confirmAction?.type === 'deleteRoute') await handleDeleteRoute();
                 }}
                 title="Hapus Rute?"
-                description="Tindakan ini tidak dapat dibatalkan. Data rute akan hilang permanen."
+                description="Tindakan ini tidak dapat dibatalkan. Semua data rute termasuk pendaftar yang terhubung akan terpengaruh."
                 variant="danger"
                 confirmText="Ya, Hapus"
             />
@@ -394,14 +745,23 @@ export default function RouteManager() {
     );
 }
 
-// --- Helper Components ---
-
+// --- MultiSelectBus Component ---
 function MultiSelectBus({ buses, name }: { buses: Bus[]; name: string }) {
-    // Force name="busIds" only used for iteration key or logical separation
-    // but the inputs will have name="busIds"
     const [isOpen, setIsOpen] = useState(false);
     const [selectedIds, setSelectedIds] = useState<number[]>([]);
     const [searchTerm, setSearchTerm] = useState('');
+    const containerRef = React.useRef<HTMLDivElement>(null);
+
+    // Close dropdown when clicking outside
+    useEffect(() => {
+        const handleClickOutside = (e: MouseEvent) => {
+            if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+                setIsOpen(false);
+            }
+        };
+        if (isOpen) document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, [isOpen]);
 
     const filteredBuses = buses.filter(b =>
         b.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -409,22 +769,15 @@ function MultiSelectBus({ buses, name }: { buses: Bus[]; name: string }) {
     );
 
     const toggleSelection = (id: number) => {
-        setSelectedIds(prev =>
-            prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]
-        );
+        setSelectedIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
     };
 
     const toggleAll = () => {
-        if (selectedIds.length === filteredBuses.length) {
-            setSelectedIds([]);
-        } else {
-            setSelectedIds(filteredBuses.map(b => b.id));
-        }
+        setSelectedIds(selectedIds.length === filteredBuses.length ? [] : filteredBuses.map(b => b.id));
     };
 
     return (
-        <div className="relative">
-            {/* Hidden Inputs for Form Submission */}
+        <div className="relative" ref={containerRef}>
             {selectedIds.map(id => (
                 <input key={id} type="hidden" name="busIds" value={id} />
             ))}
@@ -432,65 +785,93 @@ function MultiSelectBus({ buses, name }: { buses: Bus[]; name: string }) {
             <button
                 type="button"
                 onClick={() => setIsOpen(!isOpen)}
-                className="w-full bg-white border border-slate-200 rounded-xl p-3 text-left flex justify-between items-center text-sm focus:ring-2 focus:ring-blue-100 focus:border-blue-500 outline-none transition-all"
+                className={`w-full bg-white border rounded-xl p-3 text-left flex justify-between items-center text-sm outline-none transition-all ${isOpen ? 'border-blue-500 ring-2 ring-blue-100' : 'border-slate-200 hover:border-blue-300'
+                    }`}
             >
                 <span className={selectedIds.length === 0 ? 'text-slate-400 font-bold' : 'text-blue-600 font-bold'}>
                     {selectedIds.length === 0
-                        ? '-- Pilih Bus (Bisa Banyak) --'
-                        : `${selectedIds.length} Bus Dipilih`}
+                        ? '-- Pilih Unit (Bisa Banyak) --'
+                        : `✅ ${selectedIds.length} Unit Dipilih`
+                    }
                 </span>
-                <ChevronDown size={16} className={`text-slate-400 transition-transform ${isOpen ? 'rotate-180' : 'rotate-0'}`} />
+                <ChevronDown size={16} className={`text-slate-400 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
             </button>
 
             {isOpen && (
-                <div className="absolute z-10 mt-2 w-full bg-white border rounded-xl shadow-xl max-h-64 overflow-hidden flex flex-col">
-                    <div className="p-3 border-b bg-slate-50">
+                <div className="absolute z-30 mt-2 w-full bg-white border border-slate-200 rounded-xl shadow-2xl overflow-hidden flex flex-col" style={{ maxHeight: '260px' }}>
+                    {/* Search */}
+                    <div className="p-2.5 border-b bg-slate-50 flex items-center gap-2">
+                        <Search size={13} className="text-slate-400 shrink-0" />
                         <input
                             type="text"
-                            placeholder="Cari bus..."
-                            className="w-full text-xs p-2.5 border rounded-lg focus:outline-none focus:border-blue-500 font-bold placeholder:font-medium"
+                            placeholder="Cari unit..."
+                            autoFocus
+                            className="flex-1 text-xs py-1 bg-transparent focus:outline-none font-bold text-slate-700 placeholder:font-normal placeholder:text-slate-400"
                             value={searchTerm}
                             onChange={e => setSearchTerm(e.target.value)}
                         />
+                        {searchTerm && (
+                            <button type="button" onClick={() => setSearchTerm('')} className="text-slate-400 hover:text-slate-600">
+                                <X size={13} />
+                            </button>
+                        )}
                     </div>
 
-                    <div className="overflow-y-auto flex-1 p-2 space-y-1">
+                    {/* List */}
+                    <div className="overflow-y-auto flex-1 p-2 space-y-0.5">
                         {filteredBuses.length > 0 && (
                             <div
                                 onClick={toggleAll}
-                                className="flex items-center gap-2 p-2.5 hover:bg-slate-50 rounded-lg cursor-pointer border-b border-slate-50 mb-1"
+                                className="flex items-center gap-2 p-2 hover:bg-blue-50 rounded-lg cursor-pointer border-b border-slate-100 mb-1 group"
                             >
-                                <div className={`w-5 h-5 rounded flex items-center justify-center border transition-colors ${selectedIds.length === filteredBuses.length ? 'bg-blue-600 border-blue-600' : 'border-slate-300 bg-white'}`}>
-                                    {selectedIds.length === filteredBuses.length && <Check size={12} className="text-white" />}
+                                <div className={`w-4 h-4 rounded flex items-center justify-center border transition-colors ${selectedIds.length === filteredBuses.length && filteredBuses.length > 0
+                                    ? 'bg-blue-600 border-blue-600'
+                                    : 'border-slate-300 group-hover:border-blue-400'
+                                    }`}>
+                                    {selectedIds.length === filteredBuses.length && filteredBuses.length > 0 && <Check size={10} className="text-white" />}
                                 </div>
-                                <span className="text-xs font-bold text-blue-600">Pilih Semua</span>
+                                <span className="text-xs font-bold text-blue-600">Pilih Semua ({filteredBuses.length})</span>
                             </div>
                         )}
-
                         {filteredBuses.map(bus => {
                             const isSelected = selectedIds.includes(bus.id);
                             return (
                                 <div
                                     key={bus.id}
                                     onClick={() => toggleSelection(bus.id)}
-                                    className={`flex items-center gap-3 p-2.5 hover:bg-slate-50 rounded-lg cursor-pointer transition-colors ${isSelected ? 'bg-blue-50/50' : ''}`}
+                                    className={`flex items-center gap-2.5 p-2.5 rounded-lg cursor-pointer transition-colors ${isSelected ? 'bg-blue-50 hover:bg-blue-100' : 'hover:bg-slate-50'
+                                        }`}
                                 >
-                                    <div className={`w-5 h-5 rounded flex items-center justify-center border transition-colors shrink-0 ${isSelected ? 'bg-blue-600 border-blue-600' : 'border-slate-300 bg-white'}`}>
-                                        {isSelected && <Check size={12} className="text-white" />}
+                                    <div className={`w-4 h-4 rounded flex items-center justify-center border transition-colors shrink-0 ${isSelected ? 'bg-blue-600 border-blue-600' : 'border-slate-300'
+                                        }`}>
+                                        {isSelected && <Check size={10} className="text-white" />}
                                     </div>
-                                    <div className="flex flex-col">
-                                        <span className={`text-xs font-bold ${isSelected ? 'text-blue-900' : 'text-slate-700'}`}>{bus.name}</span>
-                                        <span className="text-[10px] text-slate-500 font-medium">{bus.nopol} • {bus.seats} Kursi</span>
+                                    <div className="flex-1 min-w-0">
+                                        <div className={`text-xs font-bold truncate ${isSelected ? 'text-blue-900' : 'text-slate-700'
+                                            }`}>{bus.nopol}</div>
+                                        <div className="text-[10px] text-slate-400 font-medium">{bus.seats} kursi</div>
                                     </div>
+                                    {isSelected && <CheckCircle size={14} className="text-blue-500 shrink-0" />}
                                 </div>
                             );
                         })}
-
                         {filteredBuses.length === 0 && (
-                            <div className="p-6 text-center text-xs text-slate-400 font-bold">
-                                Tidak ada bus yang cocok.
-                            </div>
+                            <div className="p-4 text-center text-xs text-slate-400 font-bold">Tidak ada unit ditemukan.</div>
                         )}
+                    </div>
+
+                    {/* Footer — close button */}
+                    <div className="p-2.5 border-t bg-slate-50 flex items-center justify-between gap-2">
+                        <span className="text-[11px] text-slate-500 font-bold">
+                            {selectedIds.length > 0 ? `${selectedIds.length} unit dipilih` : 'Belum ada yang dipilih'}
+                        </span>
+                        <button
+                            type="button"
+                            onClick={() => setIsOpen(false)}
+                            className="px-4 py-1.5 bg-blue-600 text-white text-xs font-bold rounded-lg hover:bg-blue-700 transition-colors flex items-center gap-1.5"
+                        >
+                            <Check size={12} /> Selesai
+                        </button>
                     </div>
                 </div>
             )}

@@ -5,30 +5,54 @@ import { supabaseAdmin } from '@/lib/supabase-admin';
 import { assignBusToRegistrant } from './bus';
 import { revalidatePath } from 'next/cache';
 
-export async function getDashboardStats() {
+export async function getDashboardStats(eventId: string = 'All') {
     try {
+        const whereCondition: any = {};
+        if (eventId && eventId !== 'All') {
+            whereCondition.eventId = parseInt(eventId);
+        }
+
         const [total, verified, pending, rejected, totalMain, totalFamily] = await Promise.all([
-            prisma.registrant.count(),
-            prisma.registrant.count({ where: { status: 'Approved' } }),
-            prisma.registrant.count({ where: { status: 'Pending' } }),
-            prisma.registrant.count({ where: { status: 'Rejected' } }),
-            prisma.registrant.count({ where: { parentId: null } }),
-            prisma.registrant.count({ where: { parentId: { not: null } } }),
+            prisma.registrant.count({ where: whereCondition }),
+            prisma.registrant.count({ where: { ...whereCondition, status: 'Approved' } }),
+            prisma.registrant.count({ where: { ...whereCondition, status: 'Pending' } }),
+            prisma.registrant.count({ where: { ...whereCondition, status: 'Rejected' } }),
+            prisma.registrant.count({ where: { ...whereCondition, parentId: null } }),
+            prisma.registrant.count({ where: { ...whereCondition, parentId: { not: null } } }),
         ]);
 
-        const destinationStats = await prisma.registrant.groupBy({
-            by: ['tujuan'],
-            _count: { tujuan: true },
-            orderBy: { _count: { tujuan: 'desc' } },
-            take: 6,
+        // Get total capacity and usage per destination
+        const destinationRoutes = await prisma.route.findMany({
+            where: eventId && eventId !== 'All' ? { eventId: parseInt(eventId) } : {},
+            include: {
+                destination: true
+            }
         });
 
+        const routeStatsMap = new Map<string, { total: number, used: number }>();
+        destinationRoutes.forEach(route => {
+            const destName = route.destination.name;
+            const current = routeStatsMap.get(destName) || { total: 0, used: 0 };
+            routeStatsMap.set(destName, {
+                total: current.total + (route.capacityTotal || 0),
+                used: current.used + (route.capacityUsed || 0)
+            });
+        });
+
+        const destinationStats = Array.from(routeStatsMap.entries()).map(([name, stats]) => ({
+            tujuan: name,
+            count: stats.used,
+            total: stats.total
+        })).sort((a, b) => b.count - a.count).slice(0, 6);
+
         const recentRegistrants = await prisma.registrant.findMany({
+            where: whereCondition,
             take: 10,
             orderBy: { createdAt: 'desc' },
         });
 
         const allRegistrants = await prisma.registrant.findMany({
+            where: whereCondition,
             select: { createdAt: true }
         });
 
@@ -44,9 +68,9 @@ export async function getDashboardStats() {
             stats: { total, verified, pending, rejected, totalMain, totalFamily },
             chartData: destinationStats.map((item: any) => ({
                 name: item.tujuan,
-                value: item._count.tujuan,
-                used: item._count.tujuan,
-                available: Math.max(0, 150 - item._count.tujuan)
+                value: item.count,
+                used: item.count,
+                available: Math.max(0, item.total - item.count)
             })),
             monthlyData,
             recentRegistrants,
@@ -109,15 +133,16 @@ export async function getRegistrants(
     search: string = '',
     status: string = '',
     tujuan: string = '',
-    isExport: boolean = false
+    isExport: boolean = false,
+    mainOnly: boolean = false,
+    eventId: string = ''
 ) {
     try {
         const skip = (page - 1) * limit;
         const whereCondition: any = {};
 
-        // Only filter by parentId: null (Main Registrants) if NOT exporting
-        // If exporting, we want ALL rows (Main + Family)
-        if (!isExport) {
+        // Only show primary registrants (no family members) when mainOnly is true
+        if (mainOnly) {
             whereCondition.parentId = null;
         }
 
@@ -126,18 +151,19 @@ export async function getRegistrants(
                 { nama: { contains: search, mode: 'insensitive' } },
                 { nik: { contains: search, mode: 'insensitive' } },
                 { phone: { contains: search, mode: 'insensitive' } },
-                { bookingCode: { contains: search, mode: 'insensitive' } }, // Support Booking Code Search
+                { bookingCode: { contains: search, mode: 'insensitive' } },
                 { tujuan: { contains: search, mode: 'insensitive' } }
             ];
         }
 
         if (status && status !== 'All') whereCondition.status = status;
         if (tujuan && tujuan !== 'All') whereCondition.tujuan = tujuan;
+        if (eventId && eventId !== 'All') whereCondition.eventId = parseInt(eventId);
 
         const fetchArgs: any = {
             where: whereCondition,
             orderBy: { createdAt: 'desc' },
-            include: { bus: true }
+            include: { bus: true, event: { select: { id: true, name: true } } }
         };
 
         if (limit !== -1) {
@@ -150,18 +176,31 @@ export async function getRegistrants(
             prisma.registrant.count({ where: whereCondition })
         ]);
 
-        if (isExport) {
-            // Need counts even for export? maybe.
-            // Map with counts
-            const registrantsWithCounts = await Promise.all(registrants.map(async (reg) => {
-                const count = await prisma.registrant.count({
-                    where: { bookingCode: reg.bookingCode || 'UNKNOWN' }
-                });
-                return { ...reg, passengerCount: count || 1 };
-            }));
+        // Always include passenger count and group members for better data integrity
+        const registrantsWithDetails = await Promise.all(registrants.map(async (reg) => {
+            // Find all people with same booking code
+            const group = await prisma.registrant.findMany({
+                where: { bookingCode: reg.bookingCode || 'UNKNOWN' },
+                orderBy: { createdAt: 'asc' }
+            });
 
-            return { registrants: registrantsWithCounts, total, totalPages: limit === -1 ? 1 : Math.ceil(total / limit), currentPage: page };
-        }
+            // Main is usually the first one or the one where parentId is null
+            // For now, since we are iterating over mainOnly=true results, reg IS the main one.
+            const groupMembers = group.filter(m => m.id !== reg.id);
+
+            return {
+                ...reg,
+                passengerCount: group.length || 1,
+                groupMembers: groupMembers
+            };
+        }));
+
+        return {
+            registrants: registrantsWithDetails,
+            total,
+            totalPages: limit === -1 ? 1 : Math.ceil(total / limit),
+            currentPage: page
+        };
 
 
         const pathsToSign: { index: number; path: string }[] = [];
@@ -215,7 +254,7 @@ export async function getRegistrantDetail(id: string) {
     try {
         const main = await prisma.registrant.findUnique({
             where: { id },
-            include: { bus: true }
+            include: { bus: true, armada: true }
         });
 
         if (!main) return null;
@@ -252,33 +291,43 @@ export async function updateRegistrantStatus(id: string, status: 'Approved' | 'R
 
         // Propagate status to all group members
         if (registrant.bookingCode) {
-            await prisma.registrant.updateMany({
-                where: { bookingCode: registrant.bookingCode },
-                data: { status }
+            // Find all members of this group
+            const groupMembers = await prisma.registrant.findMany({
+                where: { bookingCode: registrant.bookingCode }
             });
 
-            // If Approved, we technically should assign bus to all. 
-            // For now, we keep existing logic which might only assign to the specific ID or handled elsewhere.
-            // If assignBusToRegistrant handles group, great. If not, we at least keep status consistent.
             if (status === 'Approved') {
-                // Potentially loop through all members and assign? 
-                // Leaving as is to minimize risk, assuming manual seat management or future improvement.
-                await assignBusToRegistrant(id, registrant.tujuan);
-            } else if (status === 'Pending' || status === 'Rejected') {
+                // Use a loop to assign each member individually but ensure consistency
+                // Note: For groups, the regular verification flow (verifyRegistrant) 
+                // is better because it handles seat adjacency.
+                // But if using this manual dashboard update:
+                for (const member of groupMembers) {
+                    await prisma.registrant.update({
+                        where: { id: member.id },
+                        data: { status }
+                    });
+                    await assignBusToRegistrant(member.id, member.tujuan);
+                }
+            } else {
+                // Reject or Pending: clear for all
                 await prisma.registrant.updateMany({
                     where: { bookingCode: registrant.bookingCode },
-                    data: { busId: null }
+                    data: { status, busId: null, armadaId: null, seatNumber: null, ticketCode: null }
                 });
             }
         } else {
             // Fallback for single (legacy)
             let updateData: any = { status };
             if (status === 'Approved') {
+                await prisma.registrant.update({ where: { id }, data: { status } });
                 await assignBusToRegistrant(id, registrant.tujuan);
-            } else if (status === 'Pending' || status === 'Rejected') {
+            } else {
                 updateData.busId = null;
+                updateData.armadaId = null;
+                updateData.seatNumber = null;
+                updateData.ticketCode = null;
+                await prisma.registrant.update({ where: { id }, data: updateData });
             }
-            await prisma.registrant.update({ where: { id }, data: updateData });
         }
 
         return { success: true };
@@ -319,6 +368,25 @@ export async function deleteRegistrant(id: string) {
     } catch (error: any) {
         console.error("Delete Error:", error);
         return { success: false, error: 'Gagal menghapus data. Silakan coba lagi.' };
+    }
+}
+
+export async function deleteAllRegistrants() {
+    try {
+        await prisma.$transaction([
+            prisma.bookingSegment.deleteMany({}),
+            prisma.waitingList.deleteMany({}),
+            prisma.registrant.deleteMany({}),
+        ]);
+
+        revalidatePath('/admin');
+        revalidatePath('/admin/pemudik');
+        revalidatePath('/admin/verifikasi');
+
+        return { success: true, message: 'Semua data pemudik berhasil dihapus.' };
+    } catch (error: any) {
+        console.error("Delete All Error:", error);
+        return { success: false, error: 'Gagal menghapus semua data.' };
     }
 }
 

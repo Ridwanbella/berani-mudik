@@ -2152,11 +2152,13 @@ export namespace Prisma {
    */
 
   export type ArmadaCountOutputType = {
-    Bus: number
+    buses: number
+    registrants: number
   }
 
   export type ArmadaCountOutputTypeSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
-    Bus?: boolean | ArmadaCountOutputTypeCountBusArgs
+    buses?: boolean | ArmadaCountOutputTypeCountBusesArgs
+    registrants?: boolean | ArmadaCountOutputTypeCountRegistrantsArgs
   }
 
   // Custom InputTypes
@@ -2173,8 +2175,15 @@ export namespace Prisma {
   /**
    * ArmadaCountOutputType without action
    */
-  export type ArmadaCountOutputTypeCountBusArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+  export type ArmadaCountOutputTypeCountBusesArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     where?: BusWhereInput
+  }
+
+  /**
+   * ArmadaCountOutputType without action
+   */
+  export type ArmadaCountOutputTypeCountRegistrantsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: RegistrantWhereInput
   }
 
 
@@ -5096,7 +5105,7 @@ export namespace Prisma {
     name: string
     nopol: string
     seats: number
-    destinationId: number
+    destinationId: number | null
     createdAt: Date
     updatedAt: Date
     armadaId: number | null
@@ -5136,7 +5145,7 @@ export namespace Prisma {
     status?: boolean
     Armada?: boolean | Bus$ArmadaArgs<ExtArgs>
     transportGroup?: boolean | Bus$transportGroupArgs<ExtArgs>
-    destination?: boolean | DestinationDefaultArgs<ExtArgs>
+    destination?: boolean | Bus$destinationArgs<ExtArgs>
     registrants?: boolean | Bus$registrantsArgs<ExtArgs>
     routes?: boolean | Bus$routesArgs<ExtArgs>
     _count?: boolean | BusCountOutputTypeDefaultArgs<ExtArgs>
@@ -5155,7 +5164,7 @@ export namespace Prisma {
     status?: boolean
     Armada?: boolean | Bus$ArmadaArgs<ExtArgs>
     transportGroup?: boolean | Bus$transportGroupArgs<ExtArgs>
-    destination?: boolean | DestinationDefaultArgs<ExtArgs>
+    destination?: boolean | Bus$destinationArgs<ExtArgs>
   }, ExtArgs["result"]["bus"]>
 
   export type BusSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
@@ -5171,7 +5180,7 @@ export namespace Prisma {
     status?: boolean
     Armada?: boolean | Bus$ArmadaArgs<ExtArgs>
     transportGroup?: boolean | Bus$transportGroupArgs<ExtArgs>
-    destination?: boolean | DestinationDefaultArgs<ExtArgs>
+    destination?: boolean | Bus$destinationArgs<ExtArgs>
   }, ExtArgs["result"]["bus"]>
 
   export type BusSelectScalar = {
@@ -5191,7 +5200,7 @@ export namespace Prisma {
   export type BusInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     Armada?: boolean | Bus$ArmadaArgs<ExtArgs>
     transportGroup?: boolean | Bus$transportGroupArgs<ExtArgs>
-    destination?: boolean | DestinationDefaultArgs<ExtArgs>
+    destination?: boolean | Bus$destinationArgs<ExtArgs>
     registrants?: boolean | Bus$registrantsArgs<ExtArgs>
     routes?: boolean | Bus$routesArgs<ExtArgs>
     _count?: boolean | BusCountOutputTypeDefaultArgs<ExtArgs>
@@ -5199,12 +5208,12 @@ export namespace Prisma {
   export type BusIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     Armada?: boolean | Bus$ArmadaArgs<ExtArgs>
     transportGroup?: boolean | Bus$transportGroupArgs<ExtArgs>
-    destination?: boolean | DestinationDefaultArgs<ExtArgs>
+    destination?: boolean | Bus$destinationArgs<ExtArgs>
   }
   export type BusIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     Armada?: boolean | Bus$ArmadaArgs<ExtArgs>
     transportGroup?: boolean | Bus$transportGroupArgs<ExtArgs>
-    destination?: boolean | DestinationDefaultArgs<ExtArgs>
+    destination?: boolean | Bus$destinationArgs<ExtArgs>
   }
 
   export type $BusPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
@@ -5212,7 +5221,7 @@ export namespace Prisma {
     objects: {
       Armada: Prisma.$ArmadaPayload<ExtArgs> | null
       transportGroup: Prisma.$TransportGroupPayload<ExtArgs> | null
-      destination: Prisma.$DestinationPayload<ExtArgs>
+      destination: Prisma.$DestinationPayload<ExtArgs> | null
       registrants: Prisma.$RegistrantPayload<ExtArgs>[]
       routes: Prisma.$RoutePayload<ExtArgs>[]
     }
@@ -5221,7 +5230,7 @@ export namespace Prisma {
       name: string
       nopol: string
       seats: number
-      destinationId: number
+      destinationId: number | null
       createdAt: Date
       updatedAt: Date
       armadaId: number | null
@@ -5623,7 +5632,7 @@ export namespace Prisma {
     readonly [Symbol.toStringTag]: "PrismaPromise"
     Armada<T extends Bus$ArmadaArgs<ExtArgs> = {}>(args?: Subset<T, Bus$ArmadaArgs<ExtArgs>>): Prisma__ArmadaClient<$Result.GetResult<Prisma.$ArmadaPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
     transportGroup<T extends Bus$transportGroupArgs<ExtArgs> = {}>(args?: Subset<T, Bus$transportGroupArgs<ExtArgs>>): Prisma__TransportGroupClient<$Result.GetResult<Prisma.$TransportGroupPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
-    destination<T extends DestinationDefaultArgs<ExtArgs> = {}>(args?: Subset<T, DestinationDefaultArgs<ExtArgs>>): Prisma__DestinationClient<$Result.GetResult<Prisma.$DestinationPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+    destination<T extends Bus$destinationArgs<ExtArgs> = {}>(args?: Subset<T, Bus$destinationArgs<ExtArgs>>): Prisma__DestinationClient<$Result.GetResult<Prisma.$DestinationPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
     registrants<T extends Bus$registrantsArgs<ExtArgs> = {}>(args?: Subset<T, Bus$registrantsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$RegistrantPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     routes<T extends Bus$routesArgs<ExtArgs> = {}>(args?: Subset<T, Bus$routesArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$RoutePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     /**
@@ -6099,6 +6108,25 @@ export namespace Prisma {
   }
 
   /**
+   * Bus.destination
+   */
+  export type Bus$destinationArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the Destination
+     */
+    select?: DestinationSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the Destination
+     */
+    omit?: DestinationOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: DestinationInclude<ExtArgs> | null
+    where?: DestinationWhereInput
+  }
+
+  /**
    * Bus.registrants
    */
   export type Bus$registrantsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
@@ -6399,8 +6427,9 @@ export namespace Prisma {
     destinationId?: boolean
     createdAt?: boolean
     updatedAt?: boolean
-    Destination?: boolean | DestinationDefaultArgs<ExtArgs>
-    Bus?: boolean | Armada$BusArgs<ExtArgs>
+    destination?: boolean | DestinationDefaultArgs<ExtArgs>
+    buses?: boolean | Armada$busesArgs<ExtArgs>
+    registrants?: boolean | Armada$registrantsArgs<ExtArgs>
     _count?: boolean | ArmadaCountOutputTypeDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["armada"]>
 
@@ -6414,7 +6443,7 @@ export namespace Prisma {
     destinationId?: boolean
     createdAt?: boolean
     updatedAt?: boolean
-    Destination?: boolean | DestinationDefaultArgs<ExtArgs>
+    destination?: boolean | DestinationDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["armada"]>
 
   export type ArmadaSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
@@ -6427,7 +6456,7 @@ export namespace Prisma {
     destinationId?: boolean
     createdAt?: boolean
     updatedAt?: boolean
-    Destination?: boolean | DestinationDefaultArgs<ExtArgs>
+    destination?: boolean | DestinationDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["armada"]>
 
   export type ArmadaSelectScalar = {
@@ -6444,22 +6473,24 @@ export namespace Prisma {
 
   export type ArmadaOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "name" | "address" | "phone" | "terminal" | "status" | "destinationId" | "createdAt" | "updatedAt", ExtArgs["result"]["armada"]>
   export type ArmadaInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
-    Destination?: boolean | DestinationDefaultArgs<ExtArgs>
-    Bus?: boolean | Armada$BusArgs<ExtArgs>
+    destination?: boolean | DestinationDefaultArgs<ExtArgs>
+    buses?: boolean | Armada$busesArgs<ExtArgs>
+    registrants?: boolean | Armada$registrantsArgs<ExtArgs>
     _count?: boolean | ArmadaCountOutputTypeDefaultArgs<ExtArgs>
   }
   export type ArmadaIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
-    Destination?: boolean | DestinationDefaultArgs<ExtArgs>
+    destination?: boolean | DestinationDefaultArgs<ExtArgs>
   }
   export type ArmadaIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
-    Destination?: boolean | DestinationDefaultArgs<ExtArgs>
+    destination?: boolean | DestinationDefaultArgs<ExtArgs>
   }
 
   export type $ArmadaPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     name: "Armada"
     objects: {
-      Destination: Prisma.$DestinationPayload<ExtArgs>
-      Bus: Prisma.$BusPayload<ExtArgs>[]
+      destination: Prisma.$DestinationPayload<ExtArgs>
+      buses: Prisma.$BusPayload<ExtArgs>[]
+      registrants: Prisma.$RegistrantPayload<ExtArgs>[]
     }
     scalars: $Extensions.GetPayloadResult<{
       id: number
@@ -6865,8 +6896,9 @@ export namespace Prisma {
    */
   export interface Prisma__ArmadaClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
     readonly [Symbol.toStringTag]: "PrismaPromise"
-    Destination<T extends DestinationDefaultArgs<ExtArgs> = {}>(args?: Subset<T, DestinationDefaultArgs<ExtArgs>>): Prisma__DestinationClient<$Result.GetResult<Prisma.$DestinationPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
-    Bus<T extends Armada$BusArgs<ExtArgs> = {}>(args?: Subset<T, Armada$BusArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$BusPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    destination<T extends DestinationDefaultArgs<ExtArgs> = {}>(args?: Subset<T, DestinationDefaultArgs<ExtArgs>>): Prisma__DestinationClient<$Result.GetResult<Prisma.$DestinationPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+    buses<T extends Armada$busesArgs<ExtArgs> = {}>(args?: Subset<T, Armada$busesArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$BusPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    registrants<T extends Armada$registrantsArgs<ExtArgs> = {}>(args?: Subset<T, Armada$registrantsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$RegistrantPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     /**
      * Attaches callbacks for the resolution and/or rejection of the Promise.
      * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -7301,9 +7333,9 @@ export namespace Prisma {
   }
 
   /**
-   * Armada.Bus
+   * Armada.buses
    */
-  export type Armada$BusArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+  export type Armada$busesArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     /**
      * Select specific fields to fetch from the Bus
      */
@@ -7322,6 +7354,30 @@ export namespace Prisma {
     take?: number
     skip?: number
     distinct?: BusScalarFieldEnum | BusScalarFieldEnum[]
+  }
+
+  /**
+   * Armada.registrants
+   */
+  export type Armada$registrantsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the Registrant
+     */
+    select?: RegistrantSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the Registrant
+     */
+    omit?: RegistrantOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RegistrantInclude<ExtArgs> | null
+    where?: RegistrantWhereInput
+    orderBy?: RegistrantOrderByWithRelationInput | RegistrantOrderByWithRelationInput[]
+    cursor?: RegistrantWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: RegistrantScalarFieldEnum | RegistrantScalarFieldEnum[]
   }
 
   /**
@@ -8528,6 +8584,7 @@ export namespace Prisma {
     price: Decimal | null
     duration: number | null
     departureDate: Date | null
+    departurePoint: string | null
     isActive: boolean | null
     createdAt: Date | null
     updatedAt: Date | null
@@ -8546,6 +8603,7 @@ export namespace Prisma {
     price: Decimal | null
     duration: number | null
     departureDate: Date | null
+    departurePoint: string | null
     isActive: boolean | null
     createdAt: Date | null
     updatedAt: Date | null
@@ -8564,6 +8622,7 @@ export namespace Prisma {
     price: number
     duration: number
     departureDate: number
+    departurePoint: number
     isActive: number
     createdAt: number
     updatedAt: number
@@ -8612,6 +8671,7 @@ export namespace Prisma {
     price?: true
     duration?: true
     departureDate?: true
+    departurePoint?: true
     isActive?: true
     createdAt?: true
     updatedAt?: true
@@ -8630,6 +8690,7 @@ export namespace Prisma {
     price?: true
     duration?: true
     departureDate?: true
+    departurePoint?: true
     isActive?: true
     createdAt?: true
     updatedAt?: true
@@ -8648,6 +8709,7 @@ export namespace Prisma {
     price?: true
     duration?: true
     departureDate?: true
+    departurePoint?: true
     isActive?: true
     createdAt?: true
     updatedAt?: true
@@ -8753,6 +8815,7 @@ export namespace Prisma {
     price: Decimal
     duration: number | null
     departureDate: Date | null
+    departurePoint: string | null
     isActive: boolean
     createdAt: Date
     updatedAt: Date
@@ -8790,6 +8853,7 @@ export namespace Prisma {
     price?: boolean
     duration?: boolean
     departureDate?: boolean
+    departurePoint?: boolean
     isActive?: boolean
     createdAt?: boolean
     updatedAt?: boolean
@@ -8816,6 +8880,7 @@ export namespace Prisma {
     price?: boolean
     duration?: boolean
     departureDate?: boolean
+    departurePoint?: boolean
     isActive?: boolean
     createdAt?: boolean
     updatedAt?: boolean
@@ -8839,6 +8904,7 @@ export namespace Prisma {
     price?: boolean
     duration?: boolean
     departureDate?: boolean
+    departurePoint?: boolean
     isActive?: boolean
     createdAt?: boolean
     updatedAt?: boolean
@@ -8862,12 +8928,13 @@ export namespace Prisma {
     price?: boolean
     duration?: boolean
     departureDate?: boolean
+    departurePoint?: boolean
     isActive?: boolean
     createdAt?: boolean
     updatedAt?: boolean
   }
 
-  export type RouteOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "eventId" | "originId" | "destinationId" | "transportGroupId" | "capacityTotal" | "capacityUsed" | "quota" | "busId" | "price" | "duration" | "departureDate" | "isActive" | "createdAt" | "updatedAt", ExtArgs["result"]["route"]>
+  export type RouteOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "eventId" | "originId" | "destinationId" | "transportGroupId" | "capacityTotal" | "capacityUsed" | "quota" | "busId" | "price" | "duration" | "departureDate" | "departurePoint" | "isActive" | "createdAt" | "updatedAt", ExtArgs["result"]["route"]>
   export type RouteInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     event?: boolean | EventDefaultArgs<ExtArgs>
     transportGroup?: boolean | TransportGroupDefaultArgs<ExtArgs>
@@ -8917,6 +8984,7 @@ export namespace Prisma {
       price: Prisma.Decimal
       duration: number | null
       departureDate: Date | null
+      departurePoint: string | null
       isActive: boolean
       createdAt: Date
       updatedAt: Date
@@ -9362,6 +9430,7 @@ export namespace Prisma {
     readonly price: FieldRef<"Route", 'Decimal'>
     readonly duration: FieldRef<"Route", 'Int'>
     readonly departureDate: FieldRef<"Route", 'DateTime'>
+    readonly departurePoint: FieldRef<"Route", 'String'>
     readonly isActive: FieldRef<"Route", 'Boolean'>
     readonly createdAt: FieldRef<"Route", 'DateTime'>
     readonly updatedAt: FieldRef<"Route", 'DateTime'>
@@ -10864,11 +10933,13 @@ export namespace Prisma {
   export type RegistrantAvgAggregateOutputType = {
     eventId: number | null
     busId: number | null
+    armadaId: number | null
   }
 
   export type RegistrantSumAggregateOutputType = {
     eventId: number | null
     busId: number | null
+    armadaId: number | null
   }
 
   export type RegistrantMinAggregateOutputType = {
@@ -10896,6 +10967,7 @@ export namespace Prisma {
     ticketCode: string | null
     jenisKelamin: string | null
     rejectionReason: string | null
+    armadaId: number | null
   }
 
   export type RegistrantMaxAggregateOutputType = {
@@ -10923,6 +10995,7 @@ export namespace Prisma {
     ticketCode: string | null
     jenisKelamin: string | null
     rejectionReason: string | null
+    armadaId: number | null
   }
 
   export type RegistrantCountAggregateOutputType = {
@@ -10950,6 +11023,7 @@ export namespace Prisma {
     ticketCode: number
     jenisKelamin: number
     rejectionReason: number
+    armadaId: number
     _all: number
   }
 
@@ -10957,11 +11031,13 @@ export namespace Prisma {
   export type RegistrantAvgAggregateInputType = {
     eventId?: true
     busId?: true
+    armadaId?: true
   }
 
   export type RegistrantSumAggregateInputType = {
     eventId?: true
     busId?: true
+    armadaId?: true
   }
 
   export type RegistrantMinAggregateInputType = {
@@ -10989,6 +11065,7 @@ export namespace Prisma {
     ticketCode?: true
     jenisKelamin?: true
     rejectionReason?: true
+    armadaId?: true
   }
 
   export type RegistrantMaxAggregateInputType = {
@@ -11016,6 +11093,7 @@ export namespace Prisma {
     ticketCode?: true
     jenisKelamin?: true
     rejectionReason?: true
+    armadaId?: true
   }
 
   export type RegistrantCountAggregateInputType = {
@@ -11043,6 +11121,7 @@ export namespace Prisma {
     ticketCode?: true
     jenisKelamin?: true
     rejectionReason?: true
+    armadaId?: true
     _all?: true
   }
 
@@ -11157,6 +11236,7 @@ export namespace Prisma {
     ticketCode: string | null
     jenisKelamin: string | null
     rejectionReason: string | null
+    armadaId: number | null
     _count: RegistrantCountAggregateOutputType | null
     _avg: RegistrantAvgAggregateOutputType | null
     _sum: RegistrantSumAggregateOutputType | null
@@ -11203,7 +11283,9 @@ export namespace Prisma {
     ticketCode?: boolean
     jenisKelamin?: boolean
     rejectionReason?: boolean
+    armadaId?: boolean
     bus?: boolean | Registrant$busArgs<ExtArgs>
+    armada?: boolean | Registrant$armadaArgs<ExtArgs>
     event?: boolean | EventDefaultArgs<ExtArgs>
     segments?: boolean | Registrant$segmentsArgs<ExtArgs>
     waitingListEntry?: boolean | Registrant$waitingListEntryArgs<ExtArgs>
@@ -11235,7 +11317,9 @@ export namespace Prisma {
     ticketCode?: boolean
     jenisKelamin?: boolean
     rejectionReason?: boolean
+    armadaId?: boolean
     bus?: boolean | Registrant$busArgs<ExtArgs>
+    armada?: boolean | Registrant$armadaArgs<ExtArgs>
     event?: boolean | EventDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["registrant"]>
 
@@ -11264,7 +11348,9 @@ export namespace Prisma {
     ticketCode?: boolean
     jenisKelamin?: boolean
     rejectionReason?: boolean
+    armadaId?: boolean
     bus?: boolean | Registrant$busArgs<ExtArgs>
+    armada?: boolean | Registrant$armadaArgs<ExtArgs>
     event?: boolean | EventDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["registrant"]>
 
@@ -11293,11 +11379,13 @@ export namespace Prisma {
     ticketCode?: boolean
     jenisKelamin?: boolean
     rejectionReason?: boolean
+    armadaId?: boolean
   }
 
-  export type RegistrantOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "nik" | "eventId" | "nama" | "phone" | "email" | "asal" | "tujuan" | "status" | "bookingType" | "createdAt" | "updatedAt" | "ktpUrl" | "busId" | "bookingCode" | "alamat_saat_ini" | "hubungan" | "parentId" | "tanggal_lahir" | "tempat_lahir" | "seatNumber" | "ticketCode" | "jenisKelamin" | "rejectionReason", ExtArgs["result"]["registrant"]>
+  export type RegistrantOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "nik" | "eventId" | "nama" | "phone" | "email" | "asal" | "tujuan" | "status" | "bookingType" | "createdAt" | "updatedAt" | "ktpUrl" | "busId" | "bookingCode" | "alamat_saat_ini" | "hubungan" | "parentId" | "tanggal_lahir" | "tempat_lahir" | "seatNumber" | "ticketCode" | "jenisKelamin" | "rejectionReason" | "armadaId", ExtArgs["result"]["registrant"]>
   export type RegistrantInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     bus?: boolean | Registrant$busArgs<ExtArgs>
+    armada?: boolean | Registrant$armadaArgs<ExtArgs>
     event?: boolean | EventDefaultArgs<ExtArgs>
     segments?: boolean | Registrant$segmentsArgs<ExtArgs>
     waitingListEntry?: boolean | Registrant$waitingListEntryArgs<ExtArgs>
@@ -11305,10 +11393,12 @@ export namespace Prisma {
   }
   export type RegistrantIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     bus?: boolean | Registrant$busArgs<ExtArgs>
+    armada?: boolean | Registrant$armadaArgs<ExtArgs>
     event?: boolean | EventDefaultArgs<ExtArgs>
   }
   export type RegistrantIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     bus?: boolean | Registrant$busArgs<ExtArgs>
+    armada?: boolean | Registrant$armadaArgs<ExtArgs>
     event?: boolean | EventDefaultArgs<ExtArgs>
   }
 
@@ -11316,6 +11406,7 @@ export namespace Prisma {
     name: "Registrant"
     objects: {
       bus: Prisma.$BusPayload<ExtArgs> | null
+      armada: Prisma.$ArmadaPayload<ExtArgs> | null
       event: Prisma.$EventPayload<ExtArgs>
       segments: Prisma.$BookingSegmentPayload<ExtArgs>[]
       waitingListEntry: Prisma.$WaitingListPayload<ExtArgs> | null
@@ -11345,6 +11436,7 @@ export namespace Prisma {
       ticketCode: string | null
       jenisKelamin: string | null
       rejectionReason: string | null
+      armadaId: number | null
     }, ExtArgs["result"]["registrant"]>
     composites: {}
   }
@@ -11740,6 +11832,7 @@ export namespace Prisma {
   export interface Prisma__RegistrantClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
     readonly [Symbol.toStringTag]: "PrismaPromise"
     bus<T extends Registrant$busArgs<ExtArgs> = {}>(args?: Subset<T, Registrant$busArgs<ExtArgs>>): Prisma__BusClient<$Result.GetResult<Prisma.$BusPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+    armada<T extends Registrant$armadaArgs<ExtArgs> = {}>(args?: Subset<T, Registrant$armadaArgs<ExtArgs>>): Prisma__ArmadaClient<$Result.GetResult<Prisma.$ArmadaPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
     event<T extends EventDefaultArgs<ExtArgs> = {}>(args?: Subset<T, EventDefaultArgs<ExtArgs>>): Prisma__EventClient<$Result.GetResult<Prisma.$EventPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
     segments<T extends Registrant$segmentsArgs<ExtArgs> = {}>(args?: Subset<T, Registrant$segmentsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$BookingSegmentPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     waitingListEntry<T extends Registrant$waitingListEntryArgs<ExtArgs> = {}>(args?: Subset<T, Registrant$waitingListEntryArgs<ExtArgs>>): Prisma__WaitingListClient<$Result.GetResult<Prisma.$WaitingListPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
@@ -11796,6 +11889,7 @@ export namespace Prisma {
     readonly ticketCode: FieldRef<"Registrant", 'String'>
     readonly jenisKelamin: FieldRef<"Registrant", 'String'>
     readonly rejectionReason: FieldRef<"Registrant", 'String'>
+    readonly armadaId: FieldRef<"Registrant", 'Int'>
   }
     
 
@@ -12208,6 +12302,25 @@ export namespace Prisma {
      */
     include?: BusInclude<ExtArgs> | null
     where?: BusWhereInput
+  }
+
+  /**
+   * Registrant.armada
+   */
+  export type Registrant$armadaArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the Armada
+     */
+    select?: ArmadaSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the Armada
+     */
+    omit?: ArmadaOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ArmadaInclude<ExtArgs> | null
+    where?: ArmadaWhereInput
   }
 
   /**
@@ -17937,6 +18050,7 @@ export namespace Prisma {
     price: 'price',
     duration: 'duration',
     departureDate: 'departureDate',
+    departurePoint: 'departurePoint',
     isActive: 'isActive',
     createdAt: 'createdAt',
     updatedAt: 'updatedAt'
@@ -17978,7 +18092,8 @@ export namespace Prisma {
     seatNumber: 'seatNumber',
     ticketCode: 'ticketCode',
     jenisKelamin: 'jenisKelamin',
-    rejectionReason: 'rejectionReason'
+    rejectionReason: 'rejectionReason',
+    armadaId: 'armadaId'
   };
 
   export type RegistrantScalarFieldEnum = (typeof RegistrantScalarFieldEnum)[keyof typeof RegistrantScalarFieldEnum]
@@ -18352,7 +18467,7 @@ export namespace Prisma {
     name?: StringFilter<"Bus"> | string
     nopol?: StringFilter<"Bus"> | string
     seats?: IntFilter<"Bus"> | number
-    destinationId?: IntFilter<"Bus"> | number
+    destinationId?: IntNullableFilter<"Bus"> | number | null
     createdAt?: DateTimeFilter<"Bus"> | Date | string
     updatedAt?: DateTimeFilter<"Bus"> | Date | string
     armadaId?: IntNullableFilter<"Bus"> | number | null
@@ -18360,7 +18475,7 @@ export namespace Prisma {
     status?: StringFilter<"Bus"> | string
     Armada?: XOR<ArmadaNullableScalarRelationFilter, ArmadaWhereInput> | null
     transportGroup?: XOR<TransportGroupNullableScalarRelationFilter, TransportGroupWhereInput> | null
-    destination?: XOR<DestinationScalarRelationFilter, DestinationWhereInput>
+    destination?: XOR<DestinationNullableScalarRelationFilter, DestinationWhereInput> | null
     registrants?: RegistrantListRelationFilter
     routes?: RouteListRelationFilter
   }
@@ -18370,7 +18485,7 @@ export namespace Prisma {
     name?: SortOrder
     nopol?: SortOrder
     seats?: SortOrder
-    destinationId?: SortOrder
+    destinationId?: SortOrderInput | SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
     armadaId?: SortOrderInput | SortOrder
@@ -18391,7 +18506,7 @@ export namespace Prisma {
     NOT?: BusWhereInput | BusWhereInput[]
     name?: StringFilter<"Bus"> | string
     seats?: IntFilter<"Bus"> | number
-    destinationId?: IntFilter<"Bus"> | number
+    destinationId?: IntNullableFilter<"Bus"> | number | null
     createdAt?: DateTimeFilter<"Bus"> | Date | string
     updatedAt?: DateTimeFilter<"Bus"> | Date | string
     armadaId?: IntNullableFilter<"Bus"> | number | null
@@ -18399,7 +18514,7 @@ export namespace Prisma {
     status?: StringFilter<"Bus"> | string
     Armada?: XOR<ArmadaNullableScalarRelationFilter, ArmadaWhereInput> | null
     transportGroup?: XOR<TransportGroupNullableScalarRelationFilter, TransportGroupWhereInput> | null
-    destination?: XOR<DestinationScalarRelationFilter, DestinationWhereInput>
+    destination?: XOR<DestinationNullableScalarRelationFilter, DestinationWhereInput> | null
     registrants?: RegistrantListRelationFilter
     routes?: RouteListRelationFilter
   }, "id" | "nopol">
@@ -18409,7 +18524,7 @@ export namespace Prisma {
     name?: SortOrder
     nopol?: SortOrder
     seats?: SortOrder
-    destinationId?: SortOrder
+    destinationId?: SortOrderInput | SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
     armadaId?: SortOrderInput | SortOrder
@@ -18430,7 +18545,7 @@ export namespace Prisma {
     name?: StringWithAggregatesFilter<"Bus"> | string
     nopol?: StringWithAggregatesFilter<"Bus"> | string
     seats?: IntWithAggregatesFilter<"Bus"> | number
-    destinationId?: IntWithAggregatesFilter<"Bus"> | number
+    destinationId?: IntNullableWithAggregatesFilter<"Bus"> | number | null
     createdAt?: DateTimeWithAggregatesFilter<"Bus"> | Date | string
     updatedAt?: DateTimeWithAggregatesFilter<"Bus"> | Date | string
     armadaId?: IntNullableWithAggregatesFilter<"Bus"> | number | null
@@ -18451,8 +18566,9 @@ export namespace Prisma {
     destinationId?: IntFilter<"Armada"> | number
     createdAt?: DateTimeFilter<"Armada"> | Date | string
     updatedAt?: DateTimeFilter<"Armada"> | Date | string
-    Destination?: XOR<DestinationScalarRelationFilter, DestinationWhereInput>
-    Bus?: BusListRelationFilter
+    destination?: XOR<DestinationScalarRelationFilter, DestinationWhereInput>
+    buses?: BusListRelationFilter
+    registrants?: RegistrantListRelationFilter
   }
 
   export type ArmadaOrderByWithRelationInput = {
@@ -18465,8 +18581,9 @@ export namespace Prisma {
     destinationId?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
-    Destination?: DestinationOrderByWithRelationInput
-    Bus?: BusOrderByRelationAggregateInput
+    destination?: DestinationOrderByWithRelationInput
+    buses?: BusOrderByRelationAggregateInput
+    registrants?: RegistrantOrderByRelationAggregateInput
   }
 
   export type ArmadaWhereUniqueInput = Prisma.AtLeast<{
@@ -18482,8 +18599,9 @@ export namespace Prisma {
     destinationId?: IntFilter<"Armada"> | number
     createdAt?: DateTimeFilter<"Armada"> | Date | string
     updatedAt?: DateTimeFilter<"Armada"> | Date | string
-    Destination?: XOR<DestinationScalarRelationFilter, DestinationWhereInput>
-    Bus?: BusListRelationFilter
+    destination?: XOR<DestinationScalarRelationFilter, DestinationWhereInput>
+    buses?: BusListRelationFilter
+    registrants?: RegistrantListRelationFilter
   }, "id">
 
   export type ArmadaOrderByWithAggregationInput = {
@@ -18594,6 +18712,7 @@ export namespace Prisma {
     price?: DecimalFilter<"Route"> | Decimal | DecimalJsLike | number | string
     duration?: IntNullableFilter<"Route"> | number | null
     departureDate?: DateTimeNullableFilter<"Route"> | Date | string | null
+    departurePoint?: StringNullableFilter<"Route"> | string | null
     isActive?: BoolFilter<"Route"> | boolean
     createdAt?: DateTimeFilter<"Route"> | Date | string
     updatedAt?: DateTimeFilter<"Route"> | Date | string
@@ -18619,6 +18738,7 @@ export namespace Prisma {
     price?: SortOrder
     duration?: SortOrderInput | SortOrder
     departureDate?: SortOrderInput | SortOrder
+    departurePoint?: SortOrderInput | SortOrder
     isActive?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
@@ -18648,6 +18768,7 @@ export namespace Prisma {
     price?: DecimalFilter<"Route"> | Decimal | DecimalJsLike | number | string
     duration?: IntNullableFilter<"Route"> | number | null
     departureDate?: DateTimeNullableFilter<"Route"> | Date | string | null
+    departurePoint?: StringNullableFilter<"Route"> | string | null
     isActive?: BoolFilter<"Route"> | boolean
     createdAt?: DateTimeFilter<"Route"> | Date | string
     updatedAt?: DateTimeFilter<"Route"> | Date | string
@@ -18673,6 +18794,7 @@ export namespace Prisma {
     price?: SortOrder
     duration?: SortOrderInput | SortOrder
     departureDate?: SortOrderInput | SortOrder
+    departurePoint?: SortOrderInput | SortOrder
     isActive?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
@@ -18699,6 +18821,7 @@ export namespace Prisma {
     price?: DecimalWithAggregatesFilter<"Route"> | Decimal | DecimalJsLike | number | string
     duration?: IntNullableWithAggregatesFilter<"Route"> | number | null
     departureDate?: DateTimeNullableWithAggregatesFilter<"Route"> | Date | string | null
+    departurePoint?: StringNullableWithAggregatesFilter<"Route"> | string | null
     isActive?: BoolWithAggregatesFilter<"Route"> | boolean
     createdAt?: DateTimeWithAggregatesFilter<"Route"> | Date | string
     updatedAt?: DateTimeWithAggregatesFilter<"Route"> | Date | string
@@ -18776,7 +18899,9 @@ export namespace Prisma {
     ticketCode?: StringNullableFilter<"Registrant"> | string | null
     jenisKelamin?: StringNullableFilter<"Registrant"> | string | null
     rejectionReason?: StringNullableFilter<"Registrant"> | string | null
+    armadaId?: IntNullableFilter<"Registrant"> | number | null
     bus?: XOR<BusNullableScalarRelationFilter, BusWhereInput> | null
+    armada?: XOR<ArmadaNullableScalarRelationFilter, ArmadaWhereInput> | null
     event?: XOR<EventScalarRelationFilter, EventWhereInput>
     segments?: BookingSegmentListRelationFilter
     waitingListEntry?: XOR<WaitingListNullableScalarRelationFilter, WaitingListWhereInput> | null
@@ -18807,7 +18932,9 @@ export namespace Prisma {
     ticketCode?: SortOrderInput | SortOrder
     jenisKelamin?: SortOrderInput | SortOrder
     rejectionReason?: SortOrderInput | SortOrder
+    armadaId?: SortOrderInput | SortOrder
     bus?: BusOrderByWithRelationInput
+    armada?: ArmadaOrderByWithRelationInput
     event?: EventOrderByWithRelationInput
     segments?: BookingSegmentOrderByRelationAggregateInput
     waitingListEntry?: WaitingListOrderByWithRelationInput
@@ -18842,7 +18969,9 @@ export namespace Prisma {
     ticketCode?: StringNullableFilter<"Registrant"> | string | null
     jenisKelamin?: StringNullableFilter<"Registrant"> | string | null
     rejectionReason?: StringNullableFilter<"Registrant"> | string | null
+    armadaId?: IntNullableFilter<"Registrant"> | number | null
     bus?: XOR<BusNullableScalarRelationFilter, BusWhereInput> | null
+    armada?: XOR<ArmadaNullableScalarRelationFilter, ArmadaWhereInput> | null
     event?: XOR<EventScalarRelationFilter, EventWhereInput>
     segments?: BookingSegmentListRelationFilter
     waitingListEntry?: XOR<WaitingListNullableScalarRelationFilter, WaitingListWhereInput> | null
@@ -18873,6 +19002,7 @@ export namespace Prisma {
     ticketCode?: SortOrderInput | SortOrder
     jenisKelamin?: SortOrderInput | SortOrder
     rejectionReason?: SortOrderInput | SortOrder
+    armadaId?: SortOrderInput | SortOrder
     _count?: RegistrantCountOrderByAggregateInput
     _avg?: RegistrantAvgOrderByAggregateInput
     _max?: RegistrantMaxOrderByAggregateInput
@@ -18908,6 +19038,7 @@ export namespace Prisma {
     ticketCode?: StringNullableWithAggregatesFilter<"Registrant"> | string | null
     jenisKelamin?: StringNullableWithAggregatesFilter<"Registrant"> | string | null
     rejectionReason?: StringNullableWithAggregatesFilter<"Registrant"> | string | null
+    armadaId?: IntNullableWithAggregatesFilter<"Registrant"> | number | null
   }
 
   export type BookingSegmentWhereInput = {
@@ -19420,9 +19551,9 @@ export namespace Prisma {
     createdAt?: Date | string
     updatedAt?: Date | string
     status?: string
-    Armada?: ArmadaCreateNestedOneWithoutBusInput
+    Armada?: ArmadaCreateNestedOneWithoutBusesInput
     transportGroup?: TransportGroupCreateNestedOneWithoutBusesInput
-    destination: DestinationCreateNestedOneWithoutBusesInput
+    destination?: DestinationCreateNestedOneWithoutBusesInput
     registrants?: RegistrantCreateNestedManyWithoutBusInput
     routes?: RouteCreateNestedManyWithoutBusInput
   }
@@ -19432,7 +19563,7 @@ export namespace Prisma {
     name: string
     nopol: string
     seats: number
-    destinationId: number
+    destinationId?: number | null
     createdAt?: Date | string
     updatedAt?: Date | string
     armadaId?: number | null
@@ -19449,9 +19580,9 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     status?: StringFieldUpdateOperationsInput | string
-    Armada?: ArmadaUpdateOneWithoutBusNestedInput
+    Armada?: ArmadaUpdateOneWithoutBusesNestedInput
     transportGroup?: TransportGroupUpdateOneWithoutBusesNestedInput
-    destination?: DestinationUpdateOneRequiredWithoutBusesNestedInput
+    destination?: DestinationUpdateOneWithoutBusesNestedInput
     registrants?: RegistrantUpdateManyWithoutBusNestedInput
     routes?: RouteUpdateManyWithoutBusNestedInput
   }
@@ -19461,7 +19592,7 @@ export namespace Prisma {
     name?: StringFieldUpdateOperationsInput | string
     nopol?: StringFieldUpdateOperationsInput | string
     seats?: IntFieldUpdateOperationsInput | number
-    destinationId?: IntFieldUpdateOperationsInput | number
+    destinationId?: NullableIntFieldUpdateOperationsInput | number | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     armadaId?: NullableIntFieldUpdateOperationsInput | number | null
@@ -19476,7 +19607,7 @@ export namespace Prisma {
     name: string
     nopol: string
     seats: number
-    destinationId: number
+    destinationId?: number | null
     createdAt?: Date | string
     updatedAt?: Date | string
     armadaId?: number | null
@@ -19498,7 +19629,7 @@ export namespace Prisma {
     name?: StringFieldUpdateOperationsInput | string
     nopol?: StringFieldUpdateOperationsInput | string
     seats?: IntFieldUpdateOperationsInput | number
-    destinationId?: IntFieldUpdateOperationsInput | number
+    destinationId?: NullableIntFieldUpdateOperationsInput | number | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     armadaId?: NullableIntFieldUpdateOperationsInput | number | null
@@ -19513,9 +19644,10 @@ export namespace Prisma {
     terminal?: string | null
     status?: boolean
     createdAt?: Date | string
-    updatedAt: Date | string
-    Destination: DestinationCreateNestedOneWithoutArmadaInput
-    Bus?: BusCreateNestedManyWithoutArmadaInput
+    updatedAt?: Date | string
+    destination: DestinationCreateNestedOneWithoutArmadaInput
+    buses?: BusCreateNestedManyWithoutArmadaInput
+    registrants?: RegistrantCreateNestedManyWithoutArmadaInput
   }
 
   export type ArmadaUncheckedCreateInput = {
@@ -19527,8 +19659,9 @@ export namespace Prisma {
     status?: boolean
     destinationId: number
     createdAt?: Date | string
-    updatedAt: Date | string
-    Bus?: BusUncheckedCreateNestedManyWithoutArmadaInput
+    updatedAt?: Date | string
+    buses?: BusUncheckedCreateNestedManyWithoutArmadaInput
+    registrants?: RegistrantUncheckedCreateNestedManyWithoutArmadaInput
   }
 
   export type ArmadaUpdateInput = {
@@ -19539,8 +19672,9 @@ export namespace Prisma {
     status?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
-    Destination?: DestinationUpdateOneRequiredWithoutArmadaNestedInput
-    Bus?: BusUpdateManyWithoutArmadaNestedInput
+    destination?: DestinationUpdateOneRequiredWithoutArmadaNestedInput
+    buses?: BusUpdateManyWithoutArmadaNestedInput
+    registrants?: RegistrantUpdateManyWithoutArmadaNestedInput
   }
 
   export type ArmadaUncheckedUpdateInput = {
@@ -19553,7 +19687,8 @@ export namespace Prisma {
     destinationId?: IntFieldUpdateOperationsInput | number
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
-    Bus?: BusUncheckedUpdateManyWithoutArmadaNestedInput
+    buses?: BusUncheckedUpdateManyWithoutArmadaNestedInput
+    registrants?: RegistrantUncheckedUpdateManyWithoutArmadaNestedInput
   }
 
   export type ArmadaCreateManyInput = {
@@ -19565,7 +19700,7 @@ export namespace Prisma {
     status?: boolean
     destinationId: number
     createdAt?: Date | string
-    updatedAt: Date | string
+    updatedAt?: Date | string
   }
 
   export type ArmadaUpdateManyMutationInput = {
@@ -19658,6 +19793,7 @@ export namespace Prisma {
     price?: Decimal | DecimalJsLike | number | string
     duration?: number | null
     departureDate?: Date | string | null
+    departurePoint?: string | null
     isActive?: boolean
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -19683,6 +19819,7 @@ export namespace Prisma {
     price?: Decimal | DecimalJsLike | number | string
     duration?: number | null
     departureDate?: Date | string | null
+    departurePoint?: string | null
     isActive?: boolean
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -19697,6 +19834,7 @@ export namespace Prisma {
     price?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     duration?: NullableIntFieldUpdateOperationsInput | number | null
     departureDate?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    departurePoint?: NullableStringFieldUpdateOperationsInput | string | null
     isActive?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -19722,6 +19860,7 @@ export namespace Prisma {
     price?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     duration?: NullableIntFieldUpdateOperationsInput | number | null
     departureDate?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    departurePoint?: NullableStringFieldUpdateOperationsInput | string | null
     isActive?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -19742,6 +19881,7 @@ export namespace Prisma {
     price?: Decimal | DecimalJsLike | number | string
     duration?: number | null
     departureDate?: Date | string | null
+    departurePoint?: string | null
     isActive?: boolean
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -19754,6 +19894,7 @@ export namespace Prisma {
     price?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     duration?: NullableIntFieldUpdateOperationsInput | number | null
     departureDate?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    departurePoint?: NullableStringFieldUpdateOperationsInput | string | null
     isActive?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -19772,6 +19913,7 @@ export namespace Prisma {
     price?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     duration?: NullableIntFieldUpdateOperationsInput | number | null
     departureDate?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    departurePoint?: NullableStringFieldUpdateOperationsInput | string | null
     isActive?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -19840,6 +19982,7 @@ export namespace Prisma {
     jenisKelamin?: string | null
     rejectionReason?: string | null
     bus?: BusCreateNestedOneWithoutRegistrantsInput
+    armada?: ArmadaCreateNestedOneWithoutRegistrantsInput
     event?: EventCreateNestedOneWithoutRegistrantsInput
     segments?: BookingSegmentCreateNestedManyWithoutRegistrantInput
     waitingListEntry?: WaitingListCreateNestedOneWithoutRegistrantInput
@@ -19870,6 +20013,7 @@ export namespace Prisma {
     ticketCode?: string | null
     jenisKelamin?: string | null
     rejectionReason?: string | null
+    armadaId?: number | null
     segments?: BookingSegmentUncheckedCreateNestedManyWithoutRegistrantInput
     waitingListEntry?: WaitingListUncheckedCreateNestedOneWithoutRegistrantInput
   }
@@ -19898,6 +20042,7 @@ export namespace Prisma {
     jenisKelamin?: NullableStringFieldUpdateOperationsInput | string | null
     rejectionReason?: NullableStringFieldUpdateOperationsInput | string | null
     bus?: BusUpdateOneWithoutRegistrantsNestedInput
+    armada?: ArmadaUpdateOneWithoutRegistrantsNestedInput
     event?: EventUpdateOneRequiredWithoutRegistrantsNestedInput
     segments?: BookingSegmentUpdateManyWithoutRegistrantNestedInput
     waitingListEntry?: WaitingListUpdateOneWithoutRegistrantNestedInput
@@ -19928,6 +20073,7 @@ export namespace Prisma {
     ticketCode?: NullableStringFieldUpdateOperationsInput | string | null
     jenisKelamin?: NullableStringFieldUpdateOperationsInput | string | null
     rejectionReason?: NullableStringFieldUpdateOperationsInput | string | null
+    armadaId?: NullableIntFieldUpdateOperationsInput | number | null
     segments?: BookingSegmentUncheckedUpdateManyWithoutRegistrantNestedInput
     waitingListEntry?: WaitingListUncheckedUpdateOneWithoutRegistrantNestedInput
   }
@@ -19957,6 +20103,7 @@ export namespace Prisma {
     ticketCode?: string | null
     jenisKelamin?: string | null
     rejectionReason?: string | null
+    armadaId?: number | null
   }
 
   export type RegistrantUpdateManyMutationInput = {
@@ -20009,6 +20156,7 @@ export namespace Prisma {
     ticketCode?: NullableStringFieldUpdateOperationsInput | string | null
     jenisKelamin?: NullableStringFieldUpdateOperationsInput | string | null
     rejectionReason?: NullableStringFieldUpdateOperationsInput | string | null
+    armadaId?: NullableIntFieldUpdateOperationsInput | number | null
   }
 
   export type BookingSegmentCreateInput = {
@@ -20628,9 +20776,9 @@ export namespace Prisma {
     isNot?: TransportGroupWhereInput | null
   }
 
-  export type DestinationScalarRelationFilter = {
-    is?: DestinationWhereInput
-    isNot?: DestinationWhereInput
+  export type DestinationNullableScalarRelationFilter = {
+    is?: DestinationWhereInput | null
+    isNot?: DestinationWhereInput | null
   }
 
   export type BusCountOrderByAggregateInput = {
@@ -20702,6 +20850,11 @@ export namespace Prisma {
     _sum?: NestedIntNullableFilter<$PrismaModel>
     _min?: NestedIntNullableFilter<$PrismaModel>
     _max?: NestedIntNullableFilter<$PrismaModel>
+  }
+
+  export type DestinationScalarRelationFilter = {
+    is?: DestinationWhereInput
+    isNot?: DestinationWhereInput
   }
 
   export type ArmadaCountOrderByAggregateInput = {
@@ -20844,6 +20997,7 @@ export namespace Prisma {
     price?: SortOrder
     duration?: SortOrder
     departureDate?: SortOrder
+    departurePoint?: SortOrder
     isActive?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
@@ -20876,6 +21030,7 @@ export namespace Prisma {
     price?: SortOrder
     duration?: SortOrder
     departureDate?: SortOrder
+    departurePoint?: SortOrder
     isActive?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
@@ -20894,6 +21049,7 @@ export namespace Prisma {
     price?: SortOrder
     duration?: SortOrder
     departureDate?: SortOrder
+    departurePoint?: SortOrder
     isActive?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
@@ -20997,11 +21153,13 @@ export namespace Prisma {
     ticketCode?: SortOrder
     jenisKelamin?: SortOrder
     rejectionReason?: SortOrder
+    armadaId?: SortOrder
   }
 
   export type RegistrantAvgOrderByAggregateInput = {
     eventId?: SortOrder
     busId?: SortOrder
+    armadaId?: SortOrder
   }
 
   export type RegistrantMaxOrderByAggregateInput = {
@@ -21029,6 +21187,7 @@ export namespace Prisma {
     ticketCode?: SortOrder
     jenisKelamin?: SortOrder
     rejectionReason?: SortOrder
+    armadaId?: SortOrder
   }
 
   export type RegistrantMinOrderByAggregateInput = {
@@ -21056,11 +21215,13 @@ export namespace Prisma {
     ticketCode?: SortOrder
     jenisKelamin?: SortOrder
     rejectionReason?: SortOrder
+    armadaId?: SortOrder
   }
 
   export type RegistrantSumOrderByAggregateInput = {
     eventId?: SortOrder
     busId?: SortOrder
+    armadaId?: SortOrder
   }
 
   export type EnumBookingTypeWithAggregatesFilter<$PrismaModel = never> = {
@@ -21711,9 +21872,9 @@ export namespace Prisma {
     deleteMany?: TripLineStopScalarWhereInput | TripLineStopScalarWhereInput[]
   }
 
-  export type ArmadaCreateNestedOneWithoutBusInput = {
-    create?: XOR<ArmadaCreateWithoutBusInput, ArmadaUncheckedCreateWithoutBusInput>
-    connectOrCreate?: ArmadaCreateOrConnectWithoutBusInput
+  export type ArmadaCreateNestedOneWithoutBusesInput = {
+    create?: XOR<ArmadaCreateWithoutBusesInput, ArmadaUncheckedCreateWithoutBusesInput>
+    connectOrCreate?: ArmadaCreateOrConnectWithoutBusesInput
     connect?: ArmadaWhereUniqueInput
   }
 
@@ -21757,14 +21918,14 @@ export namespace Prisma {
     connect?: RouteWhereUniqueInput | RouteWhereUniqueInput[]
   }
 
-  export type ArmadaUpdateOneWithoutBusNestedInput = {
-    create?: XOR<ArmadaCreateWithoutBusInput, ArmadaUncheckedCreateWithoutBusInput>
-    connectOrCreate?: ArmadaCreateOrConnectWithoutBusInput
-    upsert?: ArmadaUpsertWithoutBusInput
+  export type ArmadaUpdateOneWithoutBusesNestedInput = {
+    create?: XOR<ArmadaCreateWithoutBusesInput, ArmadaUncheckedCreateWithoutBusesInput>
+    connectOrCreate?: ArmadaCreateOrConnectWithoutBusesInput
+    upsert?: ArmadaUpsertWithoutBusesInput
     disconnect?: ArmadaWhereInput | boolean
     delete?: ArmadaWhereInput | boolean
     connect?: ArmadaWhereUniqueInput
-    update?: XOR<XOR<ArmadaUpdateToOneWithWhereWithoutBusInput, ArmadaUpdateWithoutBusInput>, ArmadaUncheckedUpdateWithoutBusInput>
+    update?: XOR<XOR<ArmadaUpdateToOneWithWhereWithoutBusesInput, ArmadaUpdateWithoutBusesInput>, ArmadaUncheckedUpdateWithoutBusesInput>
   }
 
   export type TransportGroupUpdateOneWithoutBusesNestedInput = {
@@ -21777,10 +21938,12 @@ export namespace Prisma {
     update?: XOR<XOR<TransportGroupUpdateToOneWithWhereWithoutBusesInput, TransportGroupUpdateWithoutBusesInput>, TransportGroupUncheckedUpdateWithoutBusesInput>
   }
 
-  export type DestinationUpdateOneRequiredWithoutBusesNestedInput = {
+  export type DestinationUpdateOneWithoutBusesNestedInput = {
     create?: XOR<DestinationCreateWithoutBusesInput, DestinationUncheckedCreateWithoutBusesInput>
     connectOrCreate?: DestinationCreateOrConnectWithoutBusesInput
     upsert?: DestinationUpsertWithoutBusesInput
+    disconnect?: DestinationWhereInput | boolean
+    delete?: DestinationWhereInput | boolean
     connect?: DestinationWhereUniqueInput
     update?: XOR<XOR<DestinationUpdateToOneWithWhereWithoutBusesInput, DestinationUpdateWithoutBusesInput>, DestinationUncheckedUpdateWithoutBusesInput>
   }
@@ -21862,11 +22025,25 @@ export namespace Prisma {
     connect?: BusWhereUniqueInput | BusWhereUniqueInput[]
   }
 
+  export type RegistrantCreateNestedManyWithoutArmadaInput = {
+    create?: XOR<RegistrantCreateWithoutArmadaInput, RegistrantUncheckedCreateWithoutArmadaInput> | RegistrantCreateWithoutArmadaInput[] | RegistrantUncheckedCreateWithoutArmadaInput[]
+    connectOrCreate?: RegistrantCreateOrConnectWithoutArmadaInput | RegistrantCreateOrConnectWithoutArmadaInput[]
+    createMany?: RegistrantCreateManyArmadaInputEnvelope
+    connect?: RegistrantWhereUniqueInput | RegistrantWhereUniqueInput[]
+  }
+
   export type BusUncheckedCreateNestedManyWithoutArmadaInput = {
     create?: XOR<BusCreateWithoutArmadaInput, BusUncheckedCreateWithoutArmadaInput> | BusCreateWithoutArmadaInput[] | BusUncheckedCreateWithoutArmadaInput[]
     connectOrCreate?: BusCreateOrConnectWithoutArmadaInput | BusCreateOrConnectWithoutArmadaInput[]
     createMany?: BusCreateManyArmadaInputEnvelope
     connect?: BusWhereUniqueInput | BusWhereUniqueInput[]
+  }
+
+  export type RegistrantUncheckedCreateNestedManyWithoutArmadaInput = {
+    create?: XOR<RegistrantCreateWithoutArmadaInput, RegistrantUncheckedCreateWithoutArmadaInput> | RegistrantCreateWithoutArmadaInput[] | RegistrantUncheckedCreateWithoutArmadaInput[]
+    connectOrCreate?: RegistrantCreateOrConnectWithoutArmadaInput | RegistrantCreateOrConnectWithoutArmadaInput[]
+    createMany?: RegistrantCreateManyArmadaInputEnvelope
+    connect?: RegistrantWhereUniqueInput | RegistrantWhereUniqueInput[]
   }
 
   export type DestinationUpdateOneRequiredWithoutArmadaNestedInput = {
@@ -21891,6 +22068,20 @@ export namespace Prisma {
     deleteMany?: BusScalarWhereInput | BusScalarWhereInput[]
   }
 
+  export type RegistrantUpdateManyWithoutArmadaNestedInput = {
+    create?: XOR<RegistrantCreateWithoutArmadaInput, RegistrantUncheckedCreateWithoutArmadaInput> | RegistrantCreateWithoutArmadaInput[] | RegistrantUncheckedCreateWithoutArmadaInput[]
+    connectOrCreate?: RegistrantCreateOrConnectWithoutArmadaInput | RegistrantCreateOrConnectWithoutArmadaInput[]
+    upsert?: RegistrantUpsertWithWhereUniqueWithoutArmadaInput | RegistrantUpsertWithWhereUniqueWithoutArmadaInput[]
+    createMany?: RegistrantCreateManyArmadaInputEnvelope
+    set?: RegistrantWhereUniqueInput | RegistrantWhereUniqueInput[]
+    disconnect?: RegistrantWhereUniqueInput | RegistrantWhereUniqueInput[]
+    delete?: RegistrantWhereUniqueInput | RegistrantWhereUniqueInput[]
+    connect?: RegistrantWhereUniqueInput | RegistrantWhereUniqueInput[]
+    update?: RegistrantUpdateWithWhereUniqueWithoutArmadaInput | RegistrantUpdateWithWhereUniqueWithoutArmadaInput[]
+    updateMany?: RegistrantUpdateManyWithWhereWithoutArmadaInput | RegistrantUpdateManyWithWhereWithoutArmadaInput[]
+    deleteMany?: RegistrantScalarWhereInput | RegistrantScalarWhereInput[]
+  }
+
   export type BusUncheckedUpdateManyWithoutArmadaNestedInput = {
     create?: XOR<BusCreateWithoutArmadaInput, BusUncheckedCreateWithoutArmadaInput> | BusCreateWithoutArmadaInput[] | BusUncheckedCreateWithoutArmadaInput[]
     connectOrCreate?: BusCreateOrConnectWithoutArmadaInput | BusCreateOrConnectWithoutArmadaInput[]
@@ -21903,6 +22094,20 @@ export namespace Prisma {
     update?: BusUpdateWithWhereUniqueWithoutArmadaInput | BusUpdateWithWhereUniqueWithoutArmadaInput[]
     updateMany?: BusUpdateManyWithWhereWithoutArmadaInput | BusUpdateManyWithWhereWithoutArmadaInput[]
     deleteMany?: BusScalarWhereInput | BusScalarWhereInput[]
+  }
+
+  export type RegistrantUncheckedUpdateManyWithoutArmadaNestedInput = {
+    create?: XOR<RegistrantCreateWithoutArmadaInput, RegistrantUncheckedCreateWithoutArmadaInput> | RegistrantCreateWithoutArmadaInput[] | RegistrantUncheckedCreateWithoutArmadaInput[]
+    connectOrCreate?: RegistrantCreateOrConnectWithoutArmadaInput | RegistrantCreateOrConnectWithoutArmadaInput[]
+    upsert?: RegistrantUpsertWithWhereUniqueWithoutArmadaInput | RegistrantUpsertWithWhereUniqueWithoutArmadaInput[]
+    createMany?: RegistrantCreateManyArmadaInputEnvelope
+    set?: RegistrantWhereUniqueInput | RegistrantWhereUniqueInput[]
+    disconnect?: RegistrantWhereUniqueInput | RegistrantWhereUniqueInput[]
+    delete?: RegistrantWhereUniqueInput | RegistrantWhereUniqueInput[]
+    connect?: RegistrantWhereUniqueInput | RegistrantWhereUniqueInput[]
+    update?: RegistrantUpdateWithWhereUniqueWithoutArmadaInput | RegistrantUpdateWithWhereUniqueWithoutArmadaInput[]
+    updateMany?: RegistrantUpdateManyWithWhereWithoutArmadaInput | RegistrantUpdateManyWithWhereWithoutArmadaInput[]
+    deleteMany?: RegistrantScalarWhereInput | RegistrantScalarWhereInput[]
   }
 
   export type RouteCreateNestedManyWithoutTransportGroupInput = {
@@ -22159,6 +22364,12 @@ export namespace Prisma {
     connect?: BusWhereUniqueInput
   }
 
+  export type ArmadaCreateNestedOneWithoutRegistrantsInput = {
+    create?: XOR<ArmadaCreateWithoutRegistrantsInput, ArmadaUncheckedCreateWithoutRegistrantsInput>
+    connectOrCreate?: ArmadaCreateOrConnectWithoutRegistrantsInput
+    connect?: ArmadaWhereUniqueInput
+  }
+
   export type EventCreateNestedOneWithoutRegistrantsInput = {
     create?: XOR<EventCreateWithoutRegistrantsInput, EventUncheckedCreateWithoutRegistrantsInput>
     connectOrCreate?: EventCreateOrConnectWithoutRegistrantsInput
@@ -22203,6 +22414,16 @@ export namespace Prisma {
     delete?: BusWhereInput | boolean
     connect?: BusWhereUniqueInput
     update?: XOR<XOR<BusUpdateToOneWithWhereWithoutRegistrantsInput, BusUpdateWithoutRegistrantsInput>, BusUncheckedUpdateWithoutRegistrantsInput>
+  }
+
+  export type ArmadaUpdateOneWithoutRegistrantsNestedInput = {
+    create?: XOR<ArmadaCreateWithoutRegistrantsInput, ArmadaUncheckedCreateWithoutRegistrantsInput>
+    connectOrCreate?: ArmadaCreateOrConnectWithoutRegistrantsInput
+    upsert?: ArmadaUpsertWithoutRegistrantsInput
+    disconnect?: ArmadaWhereInput | boolean
+    delete?: ArmadaWhereInput | boolean
+    connect?: ArmadaWhereUniqueInput
+    update?: XOR<XOR<ArmadaUpdateToOneWithWhereWithoutRegistrantsInput, ArmadaUpdateWithoutRegistrantsInput>, ArmadaUncheckedUpdateWithoutRegistrantsInput>
   }
 
   export type EventUpdateOneRequiredWithoutRegistrantsNestedInput = {
@@ -22761,6 +22982,7 @@ export namespace Prisma {
     price?: Decimal | DecimalJsLike | number | string
     duration?: number | null
     departureDate?: Date | string | null
+    departurePoint?: string | null
     isActive?: boolean
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -22784,6 +23006,7 @@ export namespace Prisma {
     price?: Decimal | DecimalJsLike | number | string
     duration?: number | null
     departureDate?: Date | string | null
+    departurePoint?: string | null
     isActive?: boolean
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -22825,6 +23048,7 @@ export namespace Prisma {
     jenisKelamin?: string | null
     rejectionReason?: string | null
     bus?: BusCreateNestedOneWithoutRegistrantsInput
+    armada?: ArmadaCreateNestedOneWithoutRegistrantsInput
     segments?: BookingSegmentCreateNestedManyWithoutRegistrantInput
     waitingListEntry?: WaitingListCreateNestedOneWithoutRegistrantInput
   }
@@ -22853,6 +23077,7 @@ export namespace Prisma {
     ticketCode?: string | null
     jenisKelamin?: string | null
     rejectionReason?: string | null
+    armadaId?: number | null
     segments?: BookingSegmentUncheckedCreateNestedManyWithoutRegistrantInput
     waitingListEntry?: WaitingListUncheckedCreateNestedOneWithoutRegistrantInput
   }
@@ -22958,6 +23183,7 @@ export namespace Prisma {
     price?: DecimalFilter<"Route"> | Decimal | DecimalJsLike | number | string
     duration?: IntNullableFilter<"Route"> | number | null
     departureDate?: DateTimeNullableFilter<"Route"> | Date | string | null
+    departurePoint?: StringNullableFilter<"Route"> | string | null
     isActive?: BoolFilter<"Route"> | boolean
     createdAt?: DateTimeFilter<"Route"> | Date | string
     updatedAt?: DateTimeFilter<"Route"> | Date | string
@@ -23007,6 +23233,7 @@ export namespace Prisma {
     ticketCode?: StringNullableFilter<"Registrant"> | string | null
     jenisKelamin?: StringNullableFilter<"Registrant"> | string | null
     rejectionReason?: StringNullableFilter<"Registrant"> | string | null
+    armadaId?: IntNullableFilter<"Registrant"> | number | null
   }
 
   export type TripLineUpsertWithWhereUniqueWithoutEventInput = {
@@ -23077,8 +23304,9 @@ export namespace Prisma {
     terminal?: string | null
     status?: boolean
     createdAt?: Date | string
-    updatedAt: Date | string
-    Bus?: BusCreateNestedManyWithoutArmadaInput
+    updatedAt?: Date | string
+    buses?: BusCreateNestedManyWithoutArmadaInput
+    registrants?: RegistrantCreateNestedManyWithoutArmadaInput
   }
 
   export type ArmadaUncheckedCreateWithoutDestinationInput = {
@@ -23089,8 +23317,9 @@ export namespace Prisma {
     terminal?: string | null
     status?: boolean
     createdAt?: Date | string
-    updatedAt: Date | string
-    Bus?: BusUncheckedCreateNestedManyWithoutArmadaInput
+    updatedAt?: Date | string
+    buses?: BusUncheckedCreateNestedManyWithoutArmadaInput
+    registrants?: RegistrantUncheckedCreateNestedManyWithoutArmadaInput
   }
 
   export type ArmadaCreateOrConnectWithoutDestinationInput = {
@@ -23110,7 +23339,7 @@ export namespace Prisma {
     createdAt?: Date | string
     updatedAt?: Date | string
     status?: string
-    Armada?: ArmadaCreateNestedOneWithoutBusInput
+    Armada?: ArmadaCreateNestedOneWithoutBusesInput
     transportGroup?: TransportGroupCreateNestedOneWithoutBusesInput
     registrants?: RegistrantCreateNestedManyWithoutBusInput
     routes?: RouteCreateNestedManyWithoutBusInput
@@ -23147,6 +23376,7 @@ export namespace Prisma {
     price?: Decimal | DecimalJsLike | number | string
     duration?: number | null
     departureDate?: Date | string | null
+    departurePoint?: string | null
     isActive?: boolean
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -23170,6 +23400,7 @@ export namespace Prisma {
     price?: Decimal | DecimalJsLike | number | string
     duration?: number | null
     departureDate?: Date | string | null
+    departurePoint?: string | null
     isActive?: boolean
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -23194,6 +23425,7 @@ export namespace Prisma {
     price?: Decimal | DecimalJsLike | number | string
     duration?: number | null
     departureDate?: Date | string | null
+    departurePoint?: string | null
     isActive?: boolean
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -23217,6 +23449,7 @@ export namespace Prisma {
     price?: Decimal | DecimalJsLike | number | string
     duration?: number | null
     departureDate?: Date | string | null
+    departurePoint?: string | null
     isActive?: boolean
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -23350,7 +23583,7 @@ export namespace Prisma {
     name?: StringFilter<"Bus"> | string
     nopol?: StringFilter<"Bus"> | string
     seats?: IntFilter<"Bus"> | number
-    destinationId?: IntFilter<"Bus"> | number
+    destinationId?: IntNullableFilter<"Bus"> | number | null
     createdAt?: DateTimeFilter<"Bus"> | Date | string
     updatedAt?: DateTimeFilter<"Bus"> | Date | string
     armadaId?: IntNullableFilter<"Bus"> | number | null
@@ -23416,18 +23649,19 @@ export namespace Prisma {
     stopOrder?: IntFilter<"TripLineStop"> | number
   }
 
-  export type ArmadaCreateWithoutBusInput = {
+  export type ArmadaCreateWithoutBusesInput = {
     name: string
     address?: string | null
     phone?: string | null
     terminal?: string | null
     status?: boolean
     createdAt?: Date | string
-    updatedAt: Date | string
-    Destination: DestinationCreateNestedOneWithoutArmadaInput
+    updatedAt?: Date | string
+    destination: DestinationCreateNestedOneWithoutArmadaInput
+    registrants?: RegistrantCreateNestedManyWithoutArmadaInput
   }
 
-  export type ArmadaUncheckedCreateWithoutBusInput = {
+  export type ArmadaUncheckedCreateWithoutBusesInput = {
     id?: number
     name: string
     address?: string | null
@@ -23436,12 +23670,13 @@ export namespace Prisma {
     status?: boolean
     destinationId: number
     createdAt?: Date | string
-    updatedAt: Date | string
+    updatedAt?: Date | string
+    registrants?: RegistrantUncheckedCreateNestedManyWithoutArmadaInput
   }
 
-  export type ArmadaCreateOrConnectWithoutBusInput = {
+  export type ArmadaCreateOrConnectWithoutBusesInput = {
     where: ArmadaWhereUniqueInput
-    create: XOR<ArmadaCreateWithoutBusInput, ArmadaUncheckedCreateWithoutBusInput>
+    create: XOR<ArmadaCreateWithoutBusesInput, ArmadaUncheckedCreateWithoutBusesInput>
   }
 
   export type TransportGroupCreateWithoutBusesInput = {
@@ -23527,6 +23762,7 @@ export namespace Prisma {
     ticketCode?: string | null
     jenisKelamin?: string | null
     rejectionReason?: string | null
+    armada?: ArmadaCreateNestedOneWithoutRegistrantsInput
     event?: EventCreateNestedOneWithoutRegistrantsInput
     segments?: BookingSegmentCreateNestedManyWithoutRegistrantInput
     waitingListEntry?: WaitingListCreateNestedOneWithoutRegistrantInput
@@ -23556,6 +23792,7 @@ export namespace Prisma {
     ticketCode?: string | null
     jenisKelamin?: string | null
     rejectionReason?: string | null
+    armadaId?: number | null
     segments?: BookingSegmentUncheckedCreateNestedManyWithoutRegistrantInput
     waitingListEntry?: WaitingListUncheckedCreateNestedOneWithoutRegistrantInput
   }
@@ -23577,6 +23814,7 @@ export namespace Prisma {
     price?: Decimal | DecimalJsLike | number | string
     duration?: number | null
     departureDate?: Date | string | null
+    departurePoint?: string | null
     isActive?: boolean
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -23600,6 +23838,7 @@ export namespace Prisma {
     price?: Decimal | DecimalJsLike | number | string
     duration?: number | null
     departureDate?: Date | string | null
+    departurePoint?: string | null
     isActive?: boolean
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -23617,18 +23856,18 @@ export namespace Prisma {
     skipDuplicates?: boolean
   }
 
-  export type ArmadaUpsertWithoutBusInput = {
-    update: XOR<ArmadaUpdateWithoutBusInput, ArmadaUncheckedUpdateWithoutBusInput>
-    create: XOR<ArmadaCreateWithoutBusInput, ArmadaUncheckedCreateWithoutBusInput>
+  export type ArmadaUpsertWithoutBusesInput = {
+    update: XOR<ArmadaUpdateWithoutBusesInput, ArmadaUncheckedUpdateWithoutBusesInput>
+    create: XOR<ArmadaCreateWithoutBusesInput, ArmadaUncheckedCreateWithoutBusesInput>
     where?: ArmadaWhereInput
   }
 
-  export type ArmadaUpdateToOneWithWhereWithoutBusInput = {
+  export type ArmadaUpdateToOneWithWhereWithoutBusesInput = {
     where?: ArmadaWhereInput
-    data: XOR<ArmadaUpdateWithoutBusInput, ArmadaUncheckedUpdateWithoutBusInput>
+    data: XOR<ArmadaUpdateWithoutBusesInput, ArmadaUncheckedUpdateWithoutBusesInput>
   }
 
-  export type ArmadaUpdateWithoutBusInput = {
+  export type ArmadaUpdateWithoutBusesInput = {
     name?: StringFieldUpdateOperationsInput | string
     address?: NullableStringFieldUpdateOperationsInput | string | null
     phone?: NullableStringFieldUpdateOperationsInput | string | null
@@ -23636,10 +23875,11 @@ export namespace Prisma {
     status?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
-    Destination?: DestinationUpdateOneRequiredWithoutArmadaNestedInput
+    destination?: DestinationUpdateOneRequiredWithoutArmadaNestedInput
+    registrants?: RegistrantUpdateManyWithoutArmadaNestedInput
   }
 
-  export type ArmadaUncheckedUpdateWithoutBusInput = {
+  export type ArmadaUncheckedUpdateWithoutBusesInput = {
     id?: IntFieldUpdateOperationsInput | number
     name?: StringFieldUpdateOperationsInput | string
     address?: NullableStringFieldUpdateOperationsInput | string | null
@@ -23649,6 +23889,7 @@ export namespace Prisma {
     destinationId?: IntFieldUpdateOperationsInput | number
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    registrants?: RegistrantUncheckedUpdateManyWithoutArmadaNestedInput
   }
 
   export type TransportGroupUpsertWithoutBusesInput = {
@@ -23801,7 +24042,7 @@ export namespace Prisma {
     updatedAt?: Date | string
     status?: string
     transportGroup?: TransportGroupCreateNestedOneWithoutBusesInput
-    destination: DestinationCreateNestedOneWithoutBusesInput
+    destination?: DestinationCreateNestedOneWithoutBusesInput
     registrants?: RegistrantCreateNestedManyWithoutBusInput
     routes?: RouteCreateNestedManyWithoutBusInput
   }
@@ -23811,7 +24052,7 @@ export namespace Prisma {
     name: string
     nopol: string
     seats: number
-    destinationId: number
+    destinationId?: number | null
     createdAt?: Date | string
     updatedAt?: Date | string
     transportGroupId?: number | null
@@ -23827,6 +24068,74 @@ export namespace Prisma {
 
   export type BusCreateManyArmadaInputEnvelope = {
     data: BusCreateManyArmadaInput | BusCreateManyArmadaInput[]
+    skipDuplicates?: boolean
+  }
+
+  export type RegistrantCreateWithoutArmadaInput = {
+    id?: string
+    nik: string
+    nama: string
+    phone: string
+    email?: string | null
+    asal?: string | null
+    tujuan: string
+    status?: string
+    bookingType?: $Enums.BookingType
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    ktpUrl?: string | null
+    bookingCode?: string | null
+    alamat_saat_ini?: string | null
+    hubungan?: string | null
+    parentId?: string | null
+    tanggal_lahir?: Date | string | null
+    tempat_lahir?: string | null
+    seatNumber?: string | null
+    ticketCode?: string | null
+    jenisKelamin?: string | null
+    rejectionReason?: string | null
+    bus?: BusCreateNestedOneWithoutRegistrantsInput
+    event?: EventCreateNestedOneWithoutRegistrantsInput
+    segments?: BookingSegmentCreateNestedManyWithoutRegistrantInput
+    waitingListEntry?: WaitingListCreateNestedOneWithoutRegistrantInput
+  }
+
+  export type RegistrantUncheckedCreateWithoutArmadaInput = {
+    id?: string
+    nik: string
+    eventId?: number
+    nama: string
+    phone: string
+    email?: string | null
+    asal?: string | null
+    tujuan: string
+    status?: string
+    bookingType?: $Enums.BookingType
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    ktpUrl?: string | null
+    busId?: number | null
+    bookingCode?: string | null
+    alamat_saat_ini?: string | null
+    hubungan?: string | null
+    parentId?: string | null
+    tanggal_lahir?: Date | string | null
+    tempat_lahir?: string | null
+    seatNumber?: string | null
+    ticketCode?: string | null
+    jenisKelamin?: string | null
+    rejectionReason?: string | null
+    segments?: BookingSegmentUncheckedCreateNestedManyWithoutRegistrantInput
+    waitingListEntry?: WaitingListUncheckedCreateNestedOneWithoutRegistrantInput
+  }
+
+  export type RegistrantCreateOrConnectWithoutArmadaInput = {
+    where: RegistrantWhereUniqueInput
+    create: XOR<RegistrantCreateWithoutArmadaInput, RegistrantUncheckedCreateWithoutArmadaInput>
+  }
+
+  export type RegistrantCreateManyArmadaInputEnvelope = {
+    data: RegistrantCreateManyArmadaInput | RegistrantCreateManyArmadaInput[]
     skipDuplicates?: boolean
   }
 
@@ -23890,6 +24199,22 @@ export namespace Prisma {
     data: XOR<BusUpdateManyMutationInput, BusUncheckedUpdateManyWithoutArmadaInput>
   }
 
+  export type RegistrantUpsertWithWhereUniqueWithoutArmadaInput = {
+    where: RegistrantWhereUniqueInput
+    update: XOR<RegistrantUpdateWithoutArmadaInput, RegistrantUncheckedUpdateWithoutArmadaInput>
+    create: XOR<RegistrantCreateWithoutArmadaInput, RegistrantUncheckedCreateWithoutArmadaInput>
+  }
+
+  export type RegistrantUpdateWithWhereUniqueWithoutArmadaInput = {
+    where: RegistrantWhereUniqueInput
+    data: XOR<RegistrantUpdateWithoutArmadaInput, RegistrantUncheckedUpdateWithoutArmadaInput>
+  }
+
+  export type RegistrantUpdateManyWithWhereWithoutArmadaInput = {
+    where: RegistrantScalarWhereInput
+    data: XOR<RegistrantUpdateManyMutationInput, RegistrantUncheckedUpdateManyWithoutArmadaInput>
+  }
+
   export type RouteCreateWithoutTransportGroupInput = {
     capacityTotal?: number
     capacityUsed?: number
@@ -23897,6 +24222,7 @@ export namespace Prisma {
     price?: Decimal | DecimalJsLike | number | string
     duration?: number | null
     departureDate?: Date | string | null
+    departurePoint?: string | null
     isActive?: boolean
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -23920,6 +24246,7 @@ export namespace Prisma {
     price?: Decimal | DecimalJsLike | number | string
     duration?: number | null
     departureDate?: Date | string | null
+    departurePoint?: string | null
     isActive?: boolean
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -23944,8 +24271,8 @@ export namespace Prisma {
     createdAt?: Date | string
     updatedAt?: Date | string
     status?: string
-    Armada?: ArmadaCreateNestedOneWithoutBusInput
-    destination: DestinationCreateNestedOneWithoutBusesInput
+    Armada?: ArmadaCreateNestedOneWithoutBusesInput
+    destination?: DestinationCreateNestedOneWithoutBusesInput
     registrants?: RegistrantCreateNestedManyWithoutBusInput
     routes?: RouteCreateNestedManyWithoutBusInput
   }
@@ -23955,7 +24282,7 @@ export namespace Prisma {
     name: string
     nopol: string
     seats: number
-    destinationId: number
+    destinationId?: number | null
     createdAt?: Date | string
     updatedAt?: Date | string
     armadaId?: number | null
@@ -24069,9 +24396,9 @@ export namespace Prisma {
     createdAt?: Date | string
     updatedAt?: Date | string
     status?: string
-    Armada?: ArmadaCreateNestedOneWithoutBusInput
+    Armada?: ArmadaCreateNestedOneWithoutBusesInput
     transportGroup?: TransportGroupCreateNestedOneWithoutBusesInput
-    destination: DestinationCreateNestedOneWithoutBusesInput
+    destination?: DestinationCreateNestedOneWithoutBusesInput
     registrants?: RegistrantCreateNestedManyWithoutBusInput
   }
 
@@ -24080,7 +24407,7 @@ export namespace Prisma {
     name: string
     nopol: string
     seats: number
-    destinationId: number
+    destinationId?: number | null
     createdAt?: Date | string
     updatedAt?: Date | string
     armadaId?: number | null
@@ -24297,9 +24624,9 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     status?: StringFieldUpdateOperationsInput | string
-    Armada?: ArmadaUpdateOneWithoutBusNestedInput
+    Armada?: ArmadaUpdateOneWithoutBusesNestedInput
     transportGroup?: TransportGroupUpdateOneWithoutBusesNestedInput
-    destination?: DestinationUpdateOneRequiredWithoutBusesNestedInput
+    destination?: DestinationUpdateOneWithoutBusesNestedInput
     registrants?: RegistrantUpdateManyWithoutBusNestedInput
   }
 
@@ -24308,7 +24635,7 @@ export namespace Prisma {
     name?: StringFieldUpdateOperationsInput | string
     nopol?: StringFieldUpdateOperationsInput | string
     seats?: IntFieldUpdateOperationsInput | number
-    destinationId?: IntFieldUpdateOperationsInput | number
+    destinationId?: NullableIntFieldUpdateOperationsInput | number | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     armadaId?: NullableIntFieldUpdateOperationsInput | number | null
@@ -24463,9 +24790,9 @@ export namespace Prisma {
     createdAt?: Date | string
     updatedAt?: Date | string
     status?: string
-    Armada?: ArmadaCreateNestedOneWithoutBusInput
+    Armada?: ArmadaCreateNestedOneWithoutBusesInput
     transportGroup?: TransportGroupCreateNestedOneWithoutBusesInput
-    destination: DestinationCreateNestedOneWithoutBusesInput
+    destination?: DestinationCreateNestedOneWithoutBusesInput
     routes?: RouteCreateNestedManyWithoutBusInput
   }
 
@@ -24474,7 +24801,7 @@ export namespace Prisma {
     name: string
     nopol: string
     seats: number
-    destinationId: number
+    destinationId?: number | null
     createdAt?: Date | string
     updatedAt?: Date | string
     armadaId?: number | null
@@ -24486,6 +24813,36 @@ export namespace Prisma {
   export type BusCreateOrConnectWithoutRegistrantsInput = {
     where: BusWhereUniqueInput
     create: XOR<BusCreateWithoutRegistrantsInput, BusUncheckedCreateWithoutRegistrantsInput>
+  }
+
+  export type ArmadaCreateWithoutRegistrantsInput = {
+    name: string
+    address?: string | null
+    phone?: string | null
+    terminal?: string | null
+    status?: boolean
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    destination: DestinationCreateNestedOneWithoutArmadaInput
+    buses?: BusCreateNestedManyWithoutArmadaInput
+  }
+
+  export type ArmadaUncheckedCreateWithoutRegistrantsInput = {
+    id?: number
+    name: string
+    address?: string | null
+    phone?: string | null
+    terminal?: string | null
+    status?: boolean
+    destinationId: number
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    buses?: BusUncheckedCreateNestedManyWithoutArmadaInput
+  }
+
+  export type ArmadaCreateOrConnectWithoutRegistrantsInput = {
+    where: ArmadaWhereUniqueInput
+    create: XOR<ArmadaCreateWithoutRegistrantsInput, ArmadaUncheckedCreateWithoutRegistrantsInput>
   }
 
   export type EventCreateWithoutRegistrantsInput = {
@@ -24587,9 +24944,9 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     status?: StringFieldUpdateOperationsInput | string
-    Armada?: ArmadaUpdateOneWithoutBusNestedInput
+    Armada?: ArmadaUpdateOneWithoutBusesNestedInput
     transportGroup?: TransportGroupUpdateOneWithoutBusesNestedInput
-    destination?: DestinationUpdateOneRequiredWithoutBusesNestedInput
+    destination?: DestinationUpdateOneWithoutBusesNestedInput
     routes?: RouteUpdateManyWithoutBusNestedInput
   }
 
@@ -24598,13 +24955,49 @@ export namespace Prisma {
     name?: StringFieldUpdateOperationsInput | string
     nopol?: StringFieldUpdateOperationsInput | string
     seats?: IntFieldUpdateOperationsInput | number
-    destinationId?: IntFieldUpdateOperationsInput | number
+    destinationId?: NullableIntFieldUpdateOperationsInput | number | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     armadaId?: NullableIntFieldUpdateOperationsInput | number | null
     transportGroupId?: NullableIntFieldUpdateOperationsInput | number | null
     status?: StringFieldUpdateOperationsInput | string
     routes?: RouteUncheckedUpdateManyWithoutBusNestedInput
+  }
+
+  export type ArmadaUpsertWithoutRegistrantsInput = {
+    update: XOR<ArmadaUpdateWithoutRegistrantsInput, ArmadaUncheckedUpdateWithoutRegistrantsInput>
+    create: XOR<ArmadaCreateWithoutRegistrantsInput, ArmadaUncheckedCreateWithoutRegistrantsInput>
+    where?: ArmadaWhereInput
+  }
+
+  export type ArmadaUpdateToOneWithWhereWithoutRegistrantsInput = {
+    where?: ArmadaWhereInput
+    data: XOR<ArmadaUpdateWithoutRegistrantsInput, ArmadaUncheckedUpdateWithoutRegistrantsInput>
+  }
+
+  export type ArmadaUpdateWithoutRegistrantsInput = {
+    name?: StringFieldUpdateOperationsInput | string
+    address?: NullableStringFieldUpdateOperationsInput | string | null
+    phone?: NullableStringFieldUpdateOperationsInput | string | null
+    terminal?: NullableStringFieldUpdateOperationsInput | string | null
+    status?: BoolFieldUpdateOperationsInput | boolean
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    destination?: DestinationUpdateOneRequiredWithoutArmadaNestedInput
+    buses?: BusUpdateManyWithoutArmadaNestedInput
+  }
+
+  export type ArmadaUncheckedUpdateWithoutRegistrantsInput = {
+    id?: IntFieldUpdateOperationsInput | number
+    name?: StringFieldUpdateOperationsInput | string
+    address?: NullableStringFieldUpdateOperationsInput | string | null
+    phone?: NullableStringFieldUpdateOperationsInput | string | null
+    terminal?: NullableStringFieldUpdateOperationsInput | string | null
+    status?: BoolFieldUpdateOperationsInput | boolean
+    destinationId?: IntFieldUpdateOperationsInput | number
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    buses?: BusUncheckedUpdateManyWithoutArmadaNestedInput
   }
 
   export type EventUpsertWithoutRegistrantsInput = {
@@ -24718,6 +25111,7 @@ export namespace Prisma {
     jenisKelamin?: string | null
     rejectionReason?: string | null
     bus?: BusCreateNestedOneWithoutRegistrantsInput
+    armada?: ArmadaCreateNestedOneWithoutRegistrantsInput
     event?: EventCreateNestedOneWithoutRegistrantsInput
     waitingListEntry?: WaitingListCreateNestedOneWithoutRegistrantInput
   }
@@ -24747,6 +25141,7 @@ export namespace Prisma {
     ticketCode?: string | null
     jenisKelamin?: string | null
     rejectionReason?: string | null
+    armadaId?: number | null
     waitingListEntry?: WaitingListUncheckedCreateNestedOneWithoutRegistrantInput
   }
 
@@ -24762,6 +25157,7 @@ export namespace Prisma {
     price?: Decimal | DecimalJsLike | number | string
     duration?: number | null
     departureDate?: Date | string | null
+    departurePoint?: string | null
     isActive?: boolean
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -24786,6 +25182,7 @@ export namespace Prisma {
     price?: Decimal | DecimalJsLike | number | string
     duration?: number | null
     departureDate?: Date | string | null
+    departurePoint?: string | null
     isActive?: boolean
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -24832,6 +25229,7 @@ export namespace Prisma {
     jenisKelamin?: NullableStringFieldUpdateOperationsInput | string | null
     rejectionReason?: NullableStringFieldUpdateOperationsInput | string | null
     bus?: BusUpdateOneWithoutRegistrantsNestedInput
+    armada?: ArmadaUpdateOneWithoutRegistrantsNestedInput
     event?: EventUpdateOneRequiredWithoutRegistrantsNestedInput
     waitingListEntry?: WaitingListUpdateOneWithoutRegistrantNestedInput
   }
@@ -24861,6 +25259,7 @@ export namespace Prisma {
     ticketCode?: NullableStringFieldUpdateOperationsInput | string | null
     jenisKelamin?: NullableStringFieldUpdateOperationsInput | string | null
     rejectionReason?: NullableStringFieldUpdateOperationsInput | string | null
+    armadaId?: NullableIntFieldUpdateOperationsInput | number | null
     waitingListEntry?: WaitingListUncheckedUpdateOneWithoutRegistrantNestedInput
   }
 
@@ -24882,6 +25281,7 @@ export namespace Prisma {
     price?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     duration?: NullableIntFieldUpdateOperationsInput | number | null
     departureDate?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    departurePoint?: NullableStringFieldUpdateOperationsInput | string | null
     isActive?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -24906,6 +25306,7 @@ export namespace Prisma {
     price?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     duration?: NullableIntFieldUpdateOperationsInput | number | null
     departureDate?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    departurePoint?: NullableStringFieldUpdateOperationsInput | string | null
     isActive?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -24936,6 +25337,7 @@ export namespace Prisma {
     jenisKelamin?: string | null
     rejectionReason?: string | null
     bus?: BusCreateNestedOneWithoutRegistrantsInput
+    armada?: ArmadaCreateNestedOneWithoutRegistrantsInput
     event?: EventCreateNestedOneWithoutRegistrantsInput
     segments?: BookingSegmentCreateNestedManyWithoutRegistrantInput
   }
@@ -24965,6 +25367,7 @@ export namespace Prisma {
     ticketCode?: string | null
     jenisKelamin?: string | null
     rejectionReason?: string | null
+    armadaId?: number | null
     segments?: BookingSegmentUncheckedCreateNestedManyWithoutRegistrantInput
   }
 
@@ -25008,6 +25411,7 @@ export namespace Prisma {
     jenisKelamin?: NullableStringFieldUpdateOperationsInput | string | null
     rejectionReason?: NullableStringFieldUpdateOperationsInput | string | null
     bus?: BusUpdateOneWithoutRegistrantsNestedInput
+    armada?: ArmadaUpdateOneWithoutRegistrantsNestedInput
     event?: EventUpdateOneRequiredWithoutRegistrantsNestedInput
     segments?: BookingSegmentUpdateManyWithoutRegistrantNestedInput
   }
@@ -25037,6 +25441,7 @@ export namespace Prisma {
     ticketCode?: NullableStringFieldUpdateOperationsInput | string | null
     jenisKelamin?: NullableStringFieldUpdateOperationsInput | string | null
     rejectionReason?: NullableStringFieldUpdateOperationsInput | string | null
+    armadaId?: NullableIntFieldUpdateOperationsInput | number | null
     segments?: BookingSegmentUncheckedUpdateManyWithoutRegistrantNestedInput
   }
 
@@ -25325,6 +25730,7 @@ export namespace Prisma {
     price?: Decimal | DecimalJsLike | number | string
     duration?: number | null
     departureDate?: Date | string | null
+    departurePoint?: string | null
     isActive?: boolean
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -25349,6 +25755,7 @@ export namespace Prisma {
     price?: Decimal | DecimalJsLike | number | string
     duration?: number | null
     departureDate?: Date | string | null
+    departurePoint?: string | null
     isActive?: boolean
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -25400,6 +25807,7 @@ export namespace Prisma {
     price?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     duration?: NullableIntFieldUpdateOperationsInput | number | null
     departureDate?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    departurePoint?: NullableStringFieldUpdateOperationsInput | string | null
     isActive?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -25424,6 +25832,7 @@ export namespace Prisma {
     price?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     duration?: NullableIntFieldUpdateOperationsInput | number | null
     departureDate?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    departurePoint?: NullableStringFieldUpdateOperationsInput | string | null
     isActive?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -25482,6 +25891,7 @@ export namespace Prisma {
     price?: Decimal | DecimalJsLike | number | string
     duration?: number | null
     departureDate?: Date | string | null
+    departurePoint?: string | null
     isActive?: boolean
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -25511,6 +25921,7 @@ export namespace Prisma {
     ticketCode?: string | null
     jenisKelamin?: string | null
     rejectionReason?: string | null
+    armadaId?: number | null
   }
 
   export type TripLineCreateManyEventInput = {
@@ -25572,6 +25983,7 @@ export namespace Prisma {
     price?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     duration?: NullableIntFieldUpdateOperationsInput | number | null
     departureDate?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    departurePoint?: NullableStringFieldUpdateOperationsInput | string | null
     isActive?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -25595,6 +26007,7 @@ export namespace Prisma {
     price?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     duration?: NullableIntFieldUpdateOperationsInput | number | null
     departureDate?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    departurePoint?: NullableStringFieldUpdateOperationsInput | string | null
     isActive?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -25614,6 +26027,7 @@ export namespace Prisma {
     price?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     duration?: NullableIntFieldUpdateOperationsInput | number | null
     departureDate?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    departurePoint?: NullableStringFieldUpdateOperationsInput | string | null
     isActive?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -25643,6 +26057,7 @@ export namespace Prisma {
     jenisKelamin?: NullableStringFieldUpdateOperationsInput | string | null
     rejectionReason?: NullableStringFieldUpdateOperationsInput | string | null
     bus?: BusUpdateOneWithoutRegistrantsNestedInput
+    armada?: ArmadaUpdateOneWithoutRegistrantsNestedInput
     segments?: BookingSegmentUpdateManyWithoutRegistrantNestedInput
     waitingListEntry?: WaitingListUpdateOneWithoutRegistrantNestedInput
   }
@@ -25671,6 +26086,7 @@ export namespace Prisma {
     ticketCode?: NullableStringFieldUpdateOperationsInput | string | null
     jenisKelamin?: NullableStringFieldUpdateOperationsInput | string | null
     rejectionReason?: NullableStringFieldUpdateOperationsInput | string | null
+    armadaId?: NullableIntFieldUpdateOperationsInput | number | null
     segments?: BookingSegmentUncheckedUpdateManyWithoutRegistrantNestedInput
     waitingListEntry?: WaitingListUncheckedUpdateOneWithoutRegistrantNestedInput
   }
@@ -25699,6 +26115,7 @@ export namespace Prisma {
     ticketCode?: NullableStringFieldUpdateOperationsInput | string | null
     jenisKelamin?: NullableStringFieldUpdateOperationsInput | string | null
     rejectionReason?: NullableStringFieldUpdateOperationsInput | string | null
+    armadaId?: NullableIntFieldUpdateOperationsInput | number | null
   }
 
   export type TripLineUpdateWithoutEventInput = {
@@ -25733,7 +26150,7 @@ export namespace Prisma {
     terminal?: string | null
     status?: boolean
     createdAt?: Date | string
-    updatedAt: Date | string
+    updatedAt?: Date | string
   }
 
   export type BusCreateManyDestinationInput = {
@@ -25760,6 +26177,7 @@ export namespace Prisma {
     price?: Decimal | DecimalJsLike | number | string
     duration?: number | null
     departureDate?: Date | string | null
+    departurePoint?: string | null
     isActive?: boolean
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -25777,6 +26195,7 @@ export namespace Prisma {
     price?: Decimal | DecimalJsLike | number | string
     duration?: number | null
     departureDate?: Date | string | null
+    departurePoint?: string | null
     isActive?: boolean
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -25796,7 +26215,8 @@ export namespace Prisma {
     status?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
-    Bus?: BusUpdateManyWithoutArmadaNestedInput
+    buses?: BusUpdateManyWithoutArmadaNestedInput
+    registrants?: RegistrantUpdateManyWithoutArmadaNestedInput
   }
 
   export type ArmadaUncheckedUpdateWithoutDestinationInput = {
@@ -25808,7 +26228,8 @@ export namespace Prisma {
     status?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
-    Bus?: BusUncheckedUpdateManyWithoutArmadaNestedInput
+    buses?: BusUncheckedUpdateManyWithoutArmadaNestedInput
+    registrants?: RegistrantUncheckedUpdateManyWithoutArmadaNestedInput
   }
 
   export type ArmadaUncheckedUpdateManyWithoutDestinationInput = {
@@ -25829,7 +26250,7 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     status?: StringFieldUpdateOperationsInput | string
-    Armada?: ArmadaUpdateOneWithoutBusNestedInput
+    Armada?: ArmadaUpdateOneWithoutBusesNestedInput
     transportGroup?: TransportGroupUpdateOneWithoutBusesNestedInput
     registrants?: RegistrantUpdateManyWithoutBusNestedInput
     routes?: RouteUpdateManyWithoutBusNestedInput
@@ -25868,6 +26289,7 @@ export namespace Prisma {
     price?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     duration?: NullableIntFieldUpdateOperationsInput | number | null
     departureDate?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    departurePoint?: NullableStringFieldUpdateOperationsInput | string | null
     isActive?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -25891,6 +26313,7 @@ export namespace Prisma {
     price?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     duration?: NullableIntFieldUpdateOperationsInput | number | null
     departureDate?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    departurePoint?: NullableStringFieldUpdateOperationsInput | string | null
     isActive?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -25910,6 +26333,7 @@ export namespace Prisma {
     price?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     duration?: NullableIntFieldUpdateOperationsInput | number | null
     departureDate?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    departurePoint?: NullableStringFieldUpdateOperationsInput | string | null
     isActive?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -25922,6 +26346,7 @@ export namespace Prisma {
     price?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     duration?: NullableIntFieldUpdateOperationsInput | number | null
     departureDate?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    departurePoint?: NullableStringFieldUpdateOperationsInput | string | null
     isActive?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -25945,6 +26370,7 @@ export namespace Prisma {
     price?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     duration?: NullableIntFieldUpdateOperationsInput | number | null
     departureDate?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    departurePoint?: NullableStringFieldUpdateOperationsInput | string | null
     isActive?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -25964,6 +26390,7 @@ export namespace Prisma {
     price?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     duration?: NullableIntFieldUpdateOperationsInput | number | null
     departureDate?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    departurePoint?: NullableStringFieldUpdateOperationsInput | string | null
     isActive?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -26010,6 +26437,7 @@ export namespace Prisma {
     ticketCode?: string | null
     jenisKelamin?: string | null
     rejectionReason?: string | null
+    armadaId?: number | null
   }
 
   export type RouteCreateManyBusInput = {
@@ -26024,6 +26452,7 @@ export namespace Prisma {
     price?: Decimal | DecimalJsLike | number | string
     duration?: number | null
     departureDate?: Date | string | null
+    departurePoint?: string | null
     isActive?: boolean
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -26052,6 +26481,7 @@ export namespace Prisma {
     ticketCode?: NullableStringFieldUpdateOperationsInput | string | null
     jenisKelamin?: NullableStringFieldUpdateOperationsInput | string | null
     rejectionReason?: NullableStringFieldUpdateOperationsInput | string | null
+    armada?: ArmadaUpdateOneWithoutRegistrantsNestedInput
     event?: EventUpdateOneRequiredWithoutRegistrantsNestedInput
     segments?: BookingSegmentUpdateManyWithoutRegistrantNestedInput
     waitingListEntry?: WaitingListUpdateOneWithoutRegistrantNestedInput
@@ -26081,6 +26511,7 @@ export namespace Prisma {
     ticketCode?: NullableStringFieldUpdateOperationsInput | string | null
     jenisKelamin?: NullableStringFieldUpdateOperationsInput | string | null
     rejectionReason?: NullableStringFieldUpdateOperationsInput | string | null
+    armadaId?: NullableIntFieldUpdateOperationsInput | number | null
     segments?: BookingSegmentUncheckedUpdateManyWithoutRegistrantNestedInput
     waitingListEntry?: WaitingListUncheckedUpdateOneWithoutRegistrantNestedInput
   }
@@ -26109,6 +26540,7 @@ export namespace Prisma {
     ticketCode?: NullableStringFieldUpdateOperationsInput | string | null
     jenisKelamin?: NullableStringFieldUpdateOperationsInput | string | null
     rejectionReason?: NullableStringFieldUpdateOperationsInput | string | null
+    armadaId?: NullableIntFieldUpdateOperationsInput | number | null
   }
 
   export type RouteUpdateWithoutBusInput = {
@@ -26118,6 +26550,7 @@ export namespace Prisma {
     price?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     duration?: NullableIntFieldUpdateOperationsInput | number | null
     departureDate?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    departurePoint?: NullableStringFieldUpdateOperationsInput | string | null
     isActive?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -26141,6 +26574,7 @@ export namespace Prisma {
     price?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     duration?: NullableIntFieldUpdateOperationsInput | number | null
     departureDate?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    departurePoint?: NullableStringFieldUpdateOperationsInput | string | null
     isActive?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -26160,6 +26594,7 @@ export namespace Prisma {
     price?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     duration?: NullableIntFieldUpdateOperationsInput | number | null
     departureDate?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    departurePoint?: NullableStringFieldUpdateOperationsInput | string | null
     isActive?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -26170,11 +26605,38 @@ export namespace Prisma {
     name: string
     nopol: string
     seats: number
-    destinationId: number
+    destinationId?: number | null
     createdAt?: Date | string
     updatedAt?: Date | string
     transportGroupId?: number | null
     status?: string
+  }
+
+  export type RegistrantCreateManyArmadaInput = {
+    id?: string
+    nik: string
+    eventId?: number
+    nama: string
+    phone: string
+    email?: string | null
+    asal?: string | null
+    tujuan: string
+    status?: string
+    bookingType?: $Enums.BookingType
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    ktpUrl?: string | null
+    busId?: number | null
+    bookingCode?: string | null
+    alamat_saat_ini?: string | null
+    hubungan?: string | null
+    parentId?: string | null
+    tanggal_lahir?: Date | string | null
+    tempat_lahir?: string | null
+    seatNumber?: string | null
+    ticketCode?: string | null
+    jenisKelamin?: string | null
+    rejectionReason?: string | null
   }
 
   export type BusUpdateWithoutArmadaInput = {
@@ -26185,7 +26647,7 @@ export namespace Prisma {
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     status?: StringFieldUpdateOperationsInput | string
     transportGroup?: TransportGroupUpdateOneWithoutBusesNestedInput
-    destination?: DestinationUpdateOneRequiredWithoutBusesNestedInput
+    destination?: DestinationUpdateOneWithoutBusesNestedInput
     registrants?: RegistrantUpdateManyWithoutBusNestedInput
     routes?: RouteUpdateManyWithoutBusNestedInput
   }
@@ -26195,7 +26657,7 @@ export namespace Prisma {
     name?: StringFieldUpdateOperationsInput | string
     nopol?: StringFieldUpdateOperationsInput | string
     seats?: IntFieldUpdateOperationsInput | number
-    destinationId?: IntFieldUpdateOperationsInput | number
+    destinationId?: NullableIntFieldUpdateOperationsInput | number | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     transportGroupId?: NullableIntFieldUpdateOperationsInput | number | null
@@ -26209,11 +26671,96 @@ export namespace Prisma {
     name?: StringFieldUpdateOperationsInput | string
     nopol?: StringFieldUpdateOperationsInput | string
     seats?: IntFieldUpdateOperationsInput | number
-    destinationId?: IntFieldUpdateOperationsInput | number
+    destinationId?: NullableIntFieldUpdateOperationsInput | number | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     transportGroupId?: NullableIntFieldUpdateOperationsInput | number | null
     status?: StringFieldUpdateOperationsInput | string
+  }
+
+  export type RegistrantUpdateWithoutArmadaInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    nik?: StringFieldUpdateOperationsInput | string
+    nama?: StringFieldUpdateOperationsInput | string
+    phone?: StringFieldUpdateOperationsInput | string
+    email?: NullableStringFieldUpdateOperationsInput | string | null
+    asal?: NullableStringFieldUpdateOperationsInput | string | null
+    tujuan?: StringFieldUpdateOperationsInput | string
+    status?: StringFieldUpdateOperationsInput | string
+    bookingType?: EnumBookingTypeFieldUpdateOperationsInput | $Enums.BookingType
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    ktpUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    bookingCode?: NullableStringFieldUpdateOperationsInput | string | null
+    alamat_saat_ini?: NullableStringFieldUpdateOperationsInput | string | null
+    hubungan?: NullableStringFieldUpdateOperationsInput | string | null
+    parentId?: NullableStringFieldUpdateOperationsInput | string | null
+    tanggal_lahir?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    tempat_lahir?: NullableStringFieldUpdateOperationsInput | string | null
+    seatNumber?: NullableStringFieldUpdateOperationsInput | string | null
+    ticketCode?: NullableStringFieldUpdateOperationsInput | string | null
+    jenisKelamin?: NullableStringFieldUpdateOperationsInput | string | null
+    rejectionReason?: NullableStringFieldUpdateOperationsInput | string | null
+    bus?: BusUpdateOneWithoutRegistrantsNestedInput
+    event?: EventUpdateOneRequiredWithoutRegistrantsNestedInput
+    segments?: BookingSegmentUpdateManyWithoutRegistrantNestedInput
+    waitingListEntry?: WaitingListUpdateOneWithoutRegistrantNestedInput
+  }
+
+  export type RegistrantUncheckedUpdateWithoutArmadaInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    nik?: StringFieldUpdateOperationsInput | string
+    eventId?: IntFieldUpdateOperationsInput | number
+    nama?: StringFieldUpdateOperationsInput | string
+    phone?: StringFieldUpdateOperationsInput | string
+    email?: NullableStringFieldUpdateOperationsInput | string | null
+    asal?: NullableStringFieldUpdateOperationsInput | string | null
+    tujuan?: StringFieldUpdateOperationsInput | string
+    status?: StringFieldUpdateOperationsInput | string
+    bookingType?: EnumBookingTypeFieldUpdateOperationsInput | $Enums.BookingType
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    ktpUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    busId?: NullableIntFieldUpdateOperationsInput | number | null
+    bookingCode?: NullableStringFieldUpdateOperationsInput | string | null
+    alamat_saat_ini?: NullableStringFieldUpdateOperationsInput | string | null
+    hubungan?: NullableStringFieldUpdateOperationsInput | string | null
+    parentId?: NullableStringFieldUpdateOperationsInput | string | null
+    tanggal_lahir?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    tempat_lahir?: NullableStringFieldUpdateOperationsInput | string | null
+    seatNumber?: NullableStringFieldUpdateOperationsInput | string | null
+    ticketCode?: NullableStringFieldUpdateOperationsInput | string | null
+    jenisKelamin?: NullableStringFieldUpdateOperationsInput | string | null
+    rejectionReason?: NullableStringFieldUpdateOperationsInput | string | null
+    segments?: BookingSegmentUncheckedUpdateManyWithoutRegistrantNestedInput
+    waitingListEntry?: WaitingListUncheckedUpdateOneWithoutRegistrantNestedInput
+  }
+
+  export type RegistrantUncheckedUpdateManyWithoutArmadaInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    nik?: StringFieldUpdateOperationsInput | string
+    eventId?: IntFieldUpdateOperationsInput | number
+    nama?: StringFieldUpdateOperationsInput | string
+    phone?: StringFieldUpdateOperationsInput | string
+    email?: NullableStringFieldUpdateOperationsInput | string | null
+    asal?: NullableStringFieldUpdateOperationsInput | string | null
+    tujuan?: StringFieldUpdateOperationsInput | string
+    status?: StringFieldUpdateOperationsInput | string
+    bookingType?: EnumBookingTypeFieldUpdateOperationsInput | $Enums.BookingType
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    ktpUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    busId?: NullableIntFieldUpdateOperationsInput | number | null
+    bookingCode?: NullableStringFieldUpdateOperationsInput | string | null
+    alamat_saat_ini?: NullableStringFieldUpdateOperationsInput | string | null
+    hubungan?: NullableStringFieldUpdateOperationsInput | string | null
+    parentId?: NullableStringFieldUpdateOperationsInput | string | null
+    tanggal_lahir?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    tempat_lahir?: NullableStringFieldUpdateOperationsInput | string | null
+    seatNumber?: NullableStringFieldUpdateOperationsInput | string | null
+    ticketCode?: NullableStringFieldUpdateOperationsInput | string | null
+    jenisKelamin?: NullableStringFieldUpdateOperationsInput | string | null
+    rejectionReason?: NullableStringFieldUpdateOperationsInput | string | null
   }
 
   export type RouteCreateManyTransportGroupInput = {
@@ -26228,6 +26775,7 @@ export namespace Prisma {
     price?: Decimal | DecimalJsLike | number | string
     duration?: number | null
     departureDate?: Date | string | null
+    departurePoint?: string | null
     isActive?: boolean
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -26238,7 +26786,7 @@ export namespace Prisma {
     name: string
     nopol: string
     seats: number
-    destinationId: number
+    destinationId?: number | null
     createdAt?: Date | string
     updatedAt?: Date | string
     armadaId?: number | null
@@ -26252,6 +26800,7 @@ export namespace Prisma {
     price?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     duration?: NullableIntFieldUpdateOperationsInput | number | null
     departureDate?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    departurePoint?: NullableStringFieldUpdateOperationsInput | string | null
     isActive?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -26275,6 +26824,7 @@ export namespace Prisma {
     price?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     duration?: NullableIntFieldUpdateOperationsInput | number | null
     departureDate?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    departurePoint?: NullableStringFieldUpdateOperationsInput | string | null
     isActive?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -26294,6 +26844,7 @@ export namespace Prisma {
     price?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     duration?: NullableIntFieldUpdateOperationsInput | number | null
     departureDate?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    departurePoint?: NullableStringFieldUpdateOperationsInput | string | null
     isActive?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -26306,8 +26857,8 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     status?: StringFieldUpdateOperationsInput | string
-    Armada?: ArmadaUpdateOneWithoutBusNestedInput
-    destination?: DestinationUpdateOneRequiredWithoutBusesNestedInput
+    Armada?: ArmadaUpdateOneWithoutBusesNestedInput
+    destination?: DestinationUpdateOneWithoutBusesNestedInput
     registrants?: RegistrantUpdateManyWithoutBusNestedInput
     routes?: RouteUpdateManyWithoutBusNestedInput
   }
@@ -26317,7 +26868,7 @@ export namespace Prisma {
     name?: StringFieldUpdateOperationsInput | string
     nopol?: StringFieldUpdateOperationsInput | string
     seats?: IntFieldUpdateOperationsInput | number
-    destinationId?: IntFieldUpdateOperationsInput | number
+    destinationId?: NullableIntFieldUpdateOperationsInput | number | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     armadaId?: NullableIntFieldUpdateOperationsInput | number | null
@@ -26331,7 +26882,7 @@ export namespace Prisma {
     name?: StringFieldUpdateOperationsInput | string
     nopol?: StringFieldUpdateOperationsInput | string
     seats?: IntFieldUpdateOperationsInput | number
-    destinationId?: IntFieldUpdateOperationsInput | number
+    destinationId?: NullableIntFieldUpdateOperationsInput | number | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     armadaId?: NullableIntFieldUpdateOperationsInput | number | null
