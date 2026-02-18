@@ -7,9 +7,9 @@ import {
     AlertCircle, CheckCircle, RefreshCw, X, Route, Navigation, Calendar
 } from "lucide-react";
 import { getEventsAdmin } from '@/actions/quota';
-import { getLocations, getRoutes, upsertRoute, deleteRoute, getTransportGroups } from '@/actions/route';
+import { getLocations, getRoutes, upsertRoute, deleteRoute, getTransportGroups, toggleRouteStatus } from '@/actions/route';
 import { getBuses } from '@/actions/bus';
-import ConfirmModal from './ConfirmModal';
+import ConfirmationModal from './ConfirmationModal';
 import TripLineManager from './TripLineManager';
 import EventSelector from './EventSelector';
 
@@ -33,7 +33,14 @@ export default function RouteManager() {
     const [editingRoute, setEditingRoute] = useState<any>(null);
     const [selectedGroupId, setSelectedGroupId] = useState<number | null>(null);
     const [isSaving, setIsSaving] = useState(false);
-    const [confirmAction, setConfirmAction] = useState<{ type: string; id: number } | null>(null);
+    const [actionConfirmation, setActionConfirmation] = useState<{
+        type: 'delete' | 'toggle';
+        id: number;
+        isActive?: boolean; // For toggle
+        title: string;
+        description: string;
+        variant: 'danger' | 'warning' | 'info';
+    } | null>(null);
     const [searchTerm, setSearchTerm] = useState('');
     const [typeFilter, setTypeFilter] = useState('ALL');
     const [activeTab, setActiveTab] = useState<'routes' | 'triplines'>('routes');
@@ -117,10 +124,16 @@ export default function RouteManager() {
         }
     };
 
-    const handleDeleteRoute = async () => {
-        if (!confirmAction || !selectedEventId) return;
-        await deleteRoute(confirmAction.id);
-        setConfirmAction(null);
+    const handleDeleteRoute = async (id: number) => {
+        if (!selectedEventId) return;
+        await deleteRoute(id);
+        const rts = await getRoutes(selectedEventId);
+        setRoutes(rts);
+    };
+
+    const handleToggleRoute = async (id: number, isActive: boolean) => {
+        if (!selectedEventId) return;
+        await toggleRouteStatus(id, isActive);
         const rts = await getRoutes(selectedEventId);
         setRoutes(rts);
     };
@@ -377,11 +390,27 @@ export default function RouteManager() {
                                                                     </div>
                                                                 </td>
                                                                 <td className="px-5 py-4 text-center">
-                                                                    <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${isFull ? 'bg-red-50 text-red-600' : route.isActive ? 'bg-green-50 text-green-600' : 'bg-slate-100 text-slate-500'
-                                                                        }`}>
-                                                                        {isFull ? <AlertCircle size={10} /> : <CheckCircle size={10} />}
-                                                                        {isFull ? 'Penuh' : route.isActive ? 'Aktif' : 'Nonaktif'}
-                                                                    </span>
+                                                                    <button
+                                                                        onClick={() => setActionConfirmation({
+                                                                            type: 'toggle',
+                                                                            id: route.id,
+                                                                            isActive: !route.isActive,
+                                                                            title: route.isActive ? 'Nonaktifkan Rute?' : 'Aktifkan Rute?',
+                                                                            description: route.isActive
+                                                                                ? 'Rute ini tidak akan muncul di form pendaftaran, namun data yang sudah ada tetap aman.'
+                                                                                : 'Rute ini akan kembali muncul di form pendaftaran dan dapat dipilih oleh pemudik.',
+                                                                            variant: route.isActive ? 'warning' : 'info'
+                                                                        })}
+                                                                        className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 ${route.isActive ? 'bg-green-500' : 'bg-slate-200'}`}
+                                                                    >
+                                                                        <span
+                                                                            className={`${route.isActive ? 'translate-x-6' : 'translate-x-1'
+                                                                                } inline-block h-4 w-4 transform rounded-full bg-white transition-transform`}
+                                                                        />
+                                                                    </button>
+                                                                    <div className="text-[10px] font-bold text-slate-400 mt-1 uppercase">
+                                                                        {route.isActive ? 'Aktif' : 'Nonaktif'}
+                                                                    </div>
                                                                 </td>
                                                                 <td className="px-5 py-4 text-right">
                                                                     <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -392,7 +421,13 @@ export default function RouteManager() {
                                                                             <Edit size={15} />
                                                                         </button>
                                                                         <button
-                                                                            onClick={() => setConfirmAction({ type: 'deleteRoute', id: route.id })}
+                                                                            onClick={() => setActionConfirmation({
+                                                                                type: 'delete',
+                                                                                id: route.id,
+                                                                                title: 'Hapus Rute?',
+                                                                                description: 'Tindakan ini tidak dapat dibatalkan. Semua data rute termasuk pendaftar yang terhubung akan terpengaruh.',
+                                                                                variant: 'danger'
+                                                                            })}
                                                                             className="p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
                                                                         >
                                                                             <Trash2 size={15} />
@@ -422,10 +457,29 @@ export default function RouteManager() {
                                                             <ArrowRight size={14} className="text-blue-400 shrink-0" />
                                                             <span className="font-black text-slate-900 text-sm truncate">{route.destination?.name}</span>
                                                         </div>
-                                                        <span className={`ml-2 shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${isFull ? 'bg-red-50 text-red-600' : 'bg-green-50 text-green-600'
-                                                            }`}>
-                                                            {isFull ? 'Penuh' : 'Aktif'}
-                                                        </span>
+                                                        <div className="ml-2 shrink-0 flex flex-col items-end gap-1">
+                                                            <button
+                                                                onClick={() => setActionConfirmation({
+                                                                    type: 'toggle',
+                                                                    id: route.id,
+                                                                    isActive: !route.isActive,
+                                                                    title: route.isActive ? 'Nonaktifkan Rute?' : 'Aktifkan Rute?',
+                                                                    description: route.isActive
+                                                                        ? 'Rute ini tidak akan muncul di form pendaftaran, namun data yang sudah ada tetap aman.'
+                                                                        : 'Rute ini akan kembali muncul di form pendaftaran dan dapat dipilih oleh pemudik.',
+                                                                    variant: route.isActive ? 'warning' : 'info'
+                                                                })}
+                                                                className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 ${route.isActive ? 'bg-green-500' : 'bg-slate-200'}`}
+                                                            >
+                                                                <span
+                                                                    className={`${route.isActive ? 'translate-x-5' : 'translate-x-1'
+                                                                        } inline-block h-3 w-3 transform rounded-full bg-white transition-transform`}
+                                                                />
+                                                            </button>
+                                                            <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">
+                                                                {route.isActive ? 'Aktif' : 'Nonaktif'}
+                                                            </span>
+                                                        </div>
                                                     </div>
 
                                                     {/* Departure Point */}
@@ -483,7 +537,13 @@ export default function RouteManager() {
                                                             <Edit size={14} /> Edit
                                                         </button>
                                                         <button
-                                                            onClick={() => setConfirmAction({ type: 'deleteRoute', id: route.id })}
+                                                            onClick={() => setActionConfirmation({
+                                                                type: 'delete',
+                                                                id: route.id,
+                                                                title: 'Hapus Rute?',
+                                                                description: 'Tindakan ini tidak dapat dibatalkan. Semua data rute termasuk pendaftar yang terhubung akan terpengaruh.',
+                                                                variant: 'danger'
+                                                            })}
                                                             className="flex-1 py-2 text-sm font-bold text-red-500 bg-red-50 rounded-xl hover:bg-red-100 transition-colors flex items-center justify-center gap-1.5"
                                                         >
                                                             <Trash2 size={14} /> Hapus
@@ -730,16 +790,22 @@ export default function RouteManager() {
                 </div>
             )}
 
-            <ConfirmModal
-                isOpen={!!confirmAction}
-                onClose={() => setConfirmAction(null)}
+            <ConfirmationModal
+                isOpen={!!actionConfirmation}
+                onClose={() => setActionConfirmation(null)}
                 onConfirm={async () => {
-                    if (confirmAction?.type === 'deleteRoute') await handleDeleteRoute();
+                    if (actionConfirmation?.type === 'delete') {
+                        await handleDeleteRoute(actionConfirmation.id);
+                    } else if (actionConfirmation?.type === 'toggle' && actionConfirmation.isActive !== undefined) {
+                        await handleToggleRoute(actionConfirmation.id, actionConfirmation.isActive);
+                    }
+                    setActionConfirmation(null);
                 }}
-                title="Hapus Rute?"
-                description="Tindakan ini tidak dapat dibatalkan. Semua data rute termasuk pendaftar yang terhubung akan terpengaruh."
-                variant="danger"
-                confirmText="Ya, Hapus"
+                title={actionConfirmation?.title || ''}
+                description={actionConfirmation?.description || ''}
+                variant={actionConfirmation?.variant || 'info'}
+                confirmLabel="Ya, Lanjutkan"
+                cancelLabel="Batal"
             />
         </div>
     );

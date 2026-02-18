@@ -89,7 +89,7 @@ export default function RegistrationForm() {
                 if (event) {
                     const [locs, rts, lines] = await Promise.all([
                         getLocations(),
-                        getRoutes(event.id),
+                        getRoutes(event.id, true),
                         getTripLines(event.id)
                     ]);
                     const eventLocs = locs.filter((l: any) => l.eventId === event.id);
@@ -232,7 +232,7 @@ export default function RegistrationForm() {
             if (!formData.jenisKelamin) n.jenisKelamin = "Pilih jenis kelamin";
             if (formData.phone.length < 10) n.phone = "Nomor tidak valid";
             if (formData.alamat_saat_ini.length < 10) n.alamat_saat_ini = "Alamat terlalu singkat";
-            if (!ktpFile) n.ktpFile = "Upload KTP diperlukan";
+            if (!ktpFile) n.ktpFile = passengers.length > 0 ? "Upload Foto KK diperlukan" : "Upload Foto KTP diperlukan";
             passengers.forEach((p, i) => {
                 if (p.nik.length !== 16) n[`pax_${i}_nik`] = "NIK 16 digit";
                 if (p.nama.length < 3) n[`pax_${i}_nama`] = "Nama terlalu pendek";
@@ -464,8 +464,21 @@ export default function RegistrationForm() {
                         </div>
                     </div>
                     <div className="text-right">
-                        <span className="block text-[10px] text-slate-400 font-bold uppercase tracking-tight">Estimasi</span>
-                        <span className="block text-sm font-black text-slate-900">{totalDuration ? `${Math.floor(totalDuration / 60)}j ${totalDuration % 60}m` : '-'}</span>
+                        <span className="block text-[10px] text-slate-400 font-bold uppercase tracking-tight">Jadwal Keberangkatan</span>
+                        {option.segments[0].departureDate ? (
+                            <div className="flex flex-col items-end">
+                                <span className="block text-sm font-black text-slate-900">
+                                    {new Date(option.segments[0].departureDate).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}
+                                </span>
+                                <span className="text-[10px] font-bold text-blue-600">
+                                    Pukul {new Date(option.segments[0].departureDate).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}
+                                </span>
+                            </div>
+                        ) : (
+                            <span className="block text-sm font-black text-slate-900">
+                                {totalDuration ? `${Math.floor(totalDuration / 60)}j ${totalDuration % 60}m` : 'Belum ditentukan'}
+                            </span>
+                        )}
                     </div>
                 </div>
 
@@ -673,7 +686,7 @@ export default function RegistrationForm() {
                                     Formulir Pendaftaran
                                 </h2>
                                 <p className="text-xs text-slate-500 mt-1">
-                                    Isi data dengan benar sesuai identitas KTP (Kartu Tanda Penduduk)
+                                    Isi data dengan benar sesuai identitas KTP (Kartu Tanda Penduduk) atau KK
                                 </p>
                             </div>
                             <div className="text-center md:text-right">
@@ -743,7 +756,7 @@ export default function RegistrationForm() {
                                             </div>
                                             Data Identitas Pendaftar
                                         </h3>
-                                        <p className="text-[10px] text-slate-600 mt-1 ml-10">Lengkapi data diri sesuai KTP asli</p>
+                                        <p className="text-[10px] text-slate-600 mt-1 ml-10">Lengkapi data diri sesuai KTP/KK asli</p>
                                     </div>
 
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -751,7 +764,7 @@ export default function RegistrationForm() {
                                         <div className="space-y-1.5">
                                             <label className="text-xs font-bold text-slate-700 uppercase tracking-wide flex items-center gap-1.5">
                                                 <CreditCard size={12} className="text-blue-600" />
-                                                NIK (Sesuai KTP)
+                                                NIK (Sesuai KTP/KK)
                                             </label>
                                             <div className="relative">
                                                 <input
@@ -780,7 +793,7 @@ export default function RegistrationForm() {
                                                 <User size={12} className="text-blue-600" />
                                                 Nama Lengkap
                                             </label>
-                                            <input type="text" name="nama" placeholder="Nama sesuai KTP" className="w-full px-4 py-2.5 rounded-lg border border-slate-200 bg-white text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all outline-none shadow-sm hover:shadow-md placeholder:text-xs" value={formData.nama} onChange={handleInputChange} required />
+                                            <input type="text" name="nama" placeholder="Nama sesuai KTP/KK" className="w-full px-4 py-2.5 rounded-lg border border-slate-200 bg-white text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all outline-none shadow-sm hover:shadow-md placeholder:text-xs" value={formData.nama} onChange={handleInputChange} required />
                                             {errors.nama && <p className="text-red-500 text-[10px] font-medium flex items-center gap-1"><AlertCircle size={10} /> {errors.nama}</p>}
                                         </div>
 
@@ -889,13 +902,13 @@ export default function RegistrationForm() {
                                         <div className="md:col-span-2 space-y-1.5">
                                             <label className="text-xs font-bold text-slate-700 uppercase tracking-wide flex items-center gap-1.5">
                                                 <Upload size={12} className="text-blue-600" />
-                                                Lampiran Foto E-KTP
+                                                {passengers.length > 0 ? "Lampiran Foto Kartu Keluarga (KK)" : "Lampiran Foto E-KTP"}
                                             </label>
                                             <label className={`flex items-center justify-between h-[42px] px-4 rounded-lg border border-dashed cursor-pointer transition-all ${errors.ktpFile ? 'border-red-400 bg-red-50/30' : ktpFile ? 'border-green-400 bg-green-50/30' : 'border-slate-300 bg-slate-50/50 hover:bg-white'}`}>
                                                 <div className="flex items-center gap-3 truncate">
                                                     <Upload size={14} className={`shrink-0 ${ktpFile ? 'text-green-500' : 'text-slate-400'}`} />
                                                     <span className={`text-xs font-medium truncate ${ktpFile ? 'text-green-700' : 'text-slate-500'}`}>
-                                                        {ktpFile ? ktpFile.name : 'Pilih file (JPG/PNG/PDF)'}
+                                                        {ktpFile ? ktpFile.name : (passengers.length > 0 ? 'Pilih foto KK (JPG/PNG/PDF)' : 'Pilih foto KTP (JPG/PNG/PDF)')}
                                                     </span>
                                                 </div>
                                                 <div className="flex items-center gap-2 shrink-0">
@@ -906,7 +919,11 @@ export default function RegistrationForm() {
                                             </label>
                                             <p className="text-[9px] text-slate-500 mt-1.5 flex items-start gap-1.5 opacity-80">
                                                 <Info size={11} className="shrink-0 mt-0.5 text-blue-500" />
-                                                <span>Ukuran maksimal 5 MB. Format: JPEG, JPG, PNG, PDF.</span>
+                                                <span>
+                                                    {passengers.length > 0
+                                                        ? "Wajib melampirkan foto Kartu Keluarga jika membawa anggota keluarga."
+                                                        : "Ukuran maksimal 5 MB. Format: JPEG, JPG, PNG, PDF."}
+                                                </span>
                                             </p>
                                             {errors.ktpFile && <p className="text-red-500 text-[10px] font-medium flex items-center gap-1 mt-0.5"><AlertCircle size={10} /> {errors.ktpFile}</p>}
                                             {ktpFile && !errors.ktpFile && <p className="text-[10px] text-green-600 font-medium flex items-center gap-1 mt-0.5"><Check size={10} /> File valid ({(ktpFile.size / 1024).toFixed(0)} KB)</p>}
@@ -960,7 +977,7 @@ export default function RegistrationForm() {
                                                                     <input
                                                                         maxLength={16}
                                                                         placeholder="Nomor Induk Kependudukan"
-                                                                        className={`w-full px-3 py-2.5 rounded-lg border text-sm font-medium outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all placeholder:text-xs ${p.nikAvailable === false ? 'border-red-400 bg-red-50/30' : 'border-slate-200 bg-slate-50'}`}
+                                                                        className={`w-full px-3 py-2.5 rounded-lg border text-sm font-medium outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all placeholder:text-xs ${p.nikAvailable === false || errors[`pax_${i}_nik`] ? 'border-red-400 bg-red-50/30' : 'border-slate-200 bg-slate-50'}`}
                                                                         value={p.nik}
                                                                         onChange={(e) => handlePassengerChange(i, 'nik', e.target.value)}
                                                                     />
@@ -971,8 +988,8 @@ export default function RegistrationForm() {
                                                                     </div>
                                                                 </div>
                                                                 {p.nikAvailable === true && <p className="text-[9px] text-green-600 font-medium flex items-center gap-1"><Check size={9} /> NIK tersedia</p>}
-                                                                {p.nikAvailable === false && (
-                                                                    <p className="text-red-500 text-[9px] font-medium flex items-center gap-1 leading-tight">
+                                                                {(p.nikAvailable === false || errors[`pax_${i}_nik`]) && (
+                                                                    <p className="text-red-500 text-[9px] font-medium flex items-center gap-1 leading-tight mt-1">
                                                                         <AlertCircle size={9} className="shrink-0" />
                                                                         <span>{p.nikError || errors[`pax_${i}_nik`] || "NIK sudah terdaftar"}</span>
                                                                     </p>
