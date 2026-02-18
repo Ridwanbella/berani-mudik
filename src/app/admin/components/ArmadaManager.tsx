@@ -45,7 +45,9 @@ export default function ArmadaManager({ initialArmadas, events }: ArmadaManagerP
         const dests: any[] = [];
         events.forEach(event => {
             event.destinations.forEach((d: any) => {
-                dests.push({ ...d, eventName: event.name });
+                if (d.region !== 'ORIGIN') { // Ensure we only pick actual destinations
+                    dests.push({ ...d, eventName: event.name });
+                }
             });
         });
         return dests;
@@ -475,20 +477,33 @@ export default function ArmadaManager({ initialArmadas, events }: ArmadaManagerP
                             <form action={handleBusSubmit} className="space-y-6">
                                 {showBusModal.type === 'create' && <input type="hidden" name="armadaId" value={showBusModal.armadaId} />}
 
+                                {/* Helper field for name to mirror nopol if needed, or backend can handle it */}
+                                <input type="hidden" name="name" value="" />
+
                                 <div className="space-y-2">
-                                    <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Label Unit / No. Lambung</label>
-                                    <input name="name" required defaultValue={showBusModal?.name || ''} placeholder="BUS 01" className="w-full border border-slate-100 rounded-2xl p-4 text-slate-900 bg-slate-50 focus:bg-white focus:ring-4 focus:ring-slate-100 focus:border-slate-200 transition-all outline-none font-bold text-sm shadow-sm" />
+                                    <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Nomor Plat / Identitas Unit</label>
+                                    <input
+                                        name="nopol"
+                                        required
+                                        defaultValue={showBusModal?.nopol || ''}
+                                        placeholder="Contoh: DN 1234 YX atau KM. LABOBAR"
+                                        className="w-full border border-slate-100 rounded-2xl p-4 text-slate-900 bg-slate-50 focus:bg-white focus:ring-4 focus:ring-slate-100 focus:border-slate-200 transition-all outline-none font-bold text-sm shadow-sm uppercase"
+                                    />
+                                    <p className="text-[10px] text-slate-400 font-medium ml-1">
+                                        Gunakan Nomor Polisi untuk Bus atau Nama Kapal untuk Kapal Laut.
+                                    </p>
                                 </div>
 
-                                <div className="grid grid-cols-2 gap-6">
-                                    <div className="space-y-2">
-                                        <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Plat Nomor</label>
-                                        <input name="nopol" required defaultValue={showBusModal?.nopol || ''} placeholder="DN..." className="w-full border border-slate-100 rounded-2xl p-4 text-slate-900 bg-slate-50 focus:bg-white focus:ring-4 focus:ring-slate-100 focus:border-slate-200 transition-all outline-none font-bold text-sm shadow-sm uppercase" />
-                                    </div>
-                                    <div className="space-y-2">
-                                        <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Kapasitas</label>
-                                        <input name="seats" type="number" min="1" required defaultValue={showBusModal?.seats || 40} className="w-full border border-slate-100 rounded-2xl p-4 text-slate-900 bg-slate-50 focus:bg-white focus:ring-4 focus:ring-slate-100 focus:border-slate-200 transition-all outline-none font-bold text-sm shadow-sm" />
-                                    </div>
+                                <div className="space-y-2">
+                                    <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Kapasitas Kursi</label>
+                                    <input
+                                        name="seats"
+                                        type="number"
+                                        min="1"
+                                        required
+                                        defaultValue={showBusModal?.seats || 40}
+                                        className="w-full border border-slate-100 rounded-2xl p-4 text-slate-900 bg-slate-50 focus:bg-white focus:ring-4 focus:ring-slate-100 focus:border-slate-200 transition-all outline-none font-bold text-sm shadow-sm"
+                                    />
                                 </div>
 
                                 {showBusModal.type !== 'create' && (

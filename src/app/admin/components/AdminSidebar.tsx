@@ -28,11 +28,11 @@ const SIDEBAR_CONFIG = [
     {
         title: 'Manajemen',
         items: [
-            { label: 'Pemudik', href: '/admin/data-pemudik', icon: Users },
-            { label: 'Armada', href: '/admin/armada', icon: Bus },
             { label: 'Event', href: '/admin/events', icon: Calendar },
             { label: 'Lokasi', href: '/admin/lokasi', icon: MapPin },
+            { label: 'Armada', href: '/admin/armada', icon: Bus },
             { label: 'Rute', href: '/admin/rute', icon: Map },
+            { label: 'Pemudik', href: '/admin/data-pemudik', icon: Users },
             { label: 'Verifikasi', href: '/admin/verifikasi', icon: CheckCircle2 },
         ]
     },

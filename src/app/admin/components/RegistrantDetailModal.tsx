@@ -28,10 +28,17 @@ export default function RegistrantDetailModal({ registrantId, onClose }: Registr
         const styles = status === 'Approved' ? 'bg-green-100 text-green-700 border-green-200' :
             status === 'Pending' ? 'bg-amber-100 text-amber-700 border-amber-200' :
                 status === 'Rejected' ? 'bg-red-100 text-red-700 border-red-200' :
-                    'bg-slate-100 text-slate-700 border-slate-200';
+                    status === 'Disetujui - Menunggu Armada' ? 'bg-indigo-100 text-indigo-700 border-indigo-200' :
+                        'bg-slate-100 text-slate-700 border-slate-200';
+
+        const label = status === 'Approved' ? 'Disetujui' :
+            status === 'Pending' ? 'Tertunda' :
+                status === 'Rejected' ? 'Ditolak' :
+                    status === 'Disetujui - Menunggu Armada' ? 'Menunggu Bus' : status;
+
         return (
-            <span className={`px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-wider border ${styles}`}>
-                {status}
+            <span className={`px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-wider border shadow-sm ${styles}`}>
+                {label}
             </span>
         );
     };
@@ -249,9 +256,14 @@ export default function RegistrantDetailModal({ registrantId, onClose }: Registr
                                             <div className="space-y-1.5">
                                                 <p className="text-[10px] font-black text-green-600 uppercase tracking-wider flex items-center gap-1.5">
                                                     <Bus size={10} />
-                                                    Armada / Bus
+                                                    Armada / PO
                                                 </p>
-                                                <p className="font-bold text-slate-900">{data.main.bus?.name || '-'}</p>
+                                                <p className="font-bold text-slate-900">
+                                                    {data.main.armada?.name || data.main.bus?.name || '-'}
+                                                </p>
+                                                {data.main.armada && data.main.bus && (
+                                                    <p className="text-[9px] text-slate-400 font-bold italic">Bus: {data.main.bus.name}</p>
+                                                )}
                                             </div>
 
                                             {/* Plat Nomor */}

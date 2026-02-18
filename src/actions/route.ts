@@ -109,9 +109,11 @@ export async function createTransportGroup(data: { name: string; type: string })
         if (!validation.success) return { success: false, message: "Data tidak valid" };
         await prisma.transportGroup.create({ data: validation.data });
         revalidatePath('/admin');
+        revalidatePath('/admin/armada');
         return { success: true };
-    } catch (e) {
-        return { success: false, message: "Gagal membuat grup" };
+    } catch (e: any) {
+        console.error("Create Group Error:", e);
+        return { success: false, message: "Gagal membuat grup: " + (e.message || String(e)) };
     }
 }
 
@@ -149,15 +151,19 @@ export async function createBus(data: { name: string; nopol: string; seats: numb
                 nopol: data.nopol,
                 seats: data.seats,
                 transportGroupId: data.transportGroupId,
-                destinationId: data.destinationId || 1,
+                // Do NOT default to 1 — leave null if no destination provided
+                destinationId: data.destinationId || undefined,
                 status: 'Aktif',
             }
         });
         revalidatePath('/admin');
+        revalidatePath('/admin/armada');
         return { success: true };
     } catch (e: any) {
-        if (e?.code === 'P2002') return { success: false, message: "Plat nomor duplikat." };
-        return { success: false, message: "Gagal menambah bus." };
+        console.error('[createBus] Error:', e?.code, e?.message);
+        if (e?.code === 'P2002') return { success: false, message: `Identitas '${data.nopol}' sudah terdaftar. Gunakan nama/nomor lain.` };
+        if (e?.code === 'P2003') return { success: false, message: 'Grup armada tidak ditemukan. Pastikan armada sudah dibuat.' };
+        return { success: false, message: `Gagal menambah unit: ${e?.message || 'Error tidak diketahui'}` };
     }
 }
 
@@ -170,14 +176,17 @@ export async function updateBus(id: number, data: { name: string; nopol: string;
                 nopol: data.nopol,
                 seats: data.seats,
                 transportGroupId: data.transportGroupId,
-                destinationId: data.destinationId || 1,
+                // Do NOT default to 1
+                destinationId: data.destinationId || undefined,
             }
         });
         revalidatePath('/admin');
+        revalidatePath('/admin/armada');
         return { success: true };
     } catch (e: any) {
-        if (e?.code === 'P2002') return { success: false, message: "Plat nomor duplikat." };
-        return { success: false, message: "Gagal update bus." };
+        console.error('[updateBus] Error:', e?.code, e?.message);
+        if (e?.code === 'P2002') return { success: false, message: `Identitas '${data.nopol}' sudah terdaftar. Gunakan nama/nomor lain.` };
+        return { success: false, message: `Gagal update unit: ${e?.message || 'Error tidak diketahui'}` };
     }
 }
 
@@ -217,10 +226,11 @@ export async function upsertRoute(data: {
     originId: number;
     destinationId: number;
     transportGroupId: number;
-    capacityTotal?: number; // Optional now, derived from Bus
+    capacityTotal?: number;
     price?: number;
     duration?: number | null;
-    departureDate?: Date | null; // New field
+    departureDate?: Date | null;
+    departurePoint?: string | null;
     isActive?: boolean;
     eventId: number;
     busId?: number | null;
@@ -231,7 +241,8 @@ export async function upsertRoute(data: {
             price: data.price || 0,
             duration: data.duration || 0,
             isActive: data.isActive !== undefined ? data.isActive : true,
-            departureDate: data.departureDate
+            departureDate: data.departureDate,
+            departurePoint: data.departurePoint || null
         };
 
         if (data.id) {
@@ -258,6 +269,7 @@ export async function upsertRoute(data: {
                     price: defaults.price,
                     duration: defaults.duration,
                     departureDate: defaults.departureDate,
+                    departurePoint: defaults.departurePoint,
                     isActive: defaults.isActive,
                     eventId: data.eventId,
                     busId: data.busId
@@ -285,6 +297,7 @@ export async function upsertRoute(data: {
                             price: defaults.price,
                             duration: defaults.duration,
                             departureDate: defaults.departureDate,
+                            departurePoint: defaults.departurePoint,
                             isActive: defaults.isActive,
                             eventId: data.eventId,
                             busId: busId
@@ -309,6 +322,7 @@ export async function upsertRoute(data: {
                         price: defaults.price,
                         duration: defaults.duration,
                         departureDate: defaults.departureDate,
+                        departurePoint: defaults.departurePoint,
                         isActive: defaults.isActive,
                         eventId: data.eventId,
                         busId: data.busId

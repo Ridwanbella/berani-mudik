@@ -5,8 +5,10 @@ import { useActionState } from 'react';
 import { useFormStatus } from 'react-dom';
 import { checkStatus } from '@/actions/check-status';
 import Link from 'next/link';
-import { ArrowLeft, Search, User, Users, MapPin, Calendar, Clock, CheckCircle2, XCircle, AlertCircle, Info, Download, Bus, QrCode } from 'lucide-react';
+import { ArrowLeft, Search, Users, MapPin, Calendar, Clock, XCircle, AlertCircle, Info, Download, Bus, QrCode } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import html2canvas from 'html2canvas';
+import jsPDF from 'jspdf';
 
 function SubmitButton() {
     const { pending } = useFormStatus();
@@ -19,7 +21,7 @@ function SubmitButton() {
             {pending ? (
                 <>
                     <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                    Examining...
+                    Memeriksa...
                 </>
             ) : (
                 <>
@@ -41,8 +43,31 @@ export default function CheckStatusPage() {
     const [state, formAction] = useActionState(checkStatus, initialState);
     const ticketRef = useRef<HTMLDivElement>(null);
 
-    const handlePrint = () => {
-        window.print();
+    const handlePrint = async () => {
+        if (!ticketRef.current) return;
+
+        try {
+            const canvas = await html2canvas(ticketRef.current, {
+                scale: 3, // High quality
+                useCORS: true,
+                logging: false,
+                backgroundColor: '#ffffff'
+            });
+
+            const imgData = canvas.toDataURL('image/png');
+            const pdf = new jsPDF({
+                orientation: 'landscape',
+                unit: 'px',
+                format: [canvas.width, canvas.height]
+            });
+
+            pdf.addImage(imgData, 'PNG', 0, 0, canvas.width, canvas.height);
+            const bookingCode = (state.data as any)?.bookingCode || 'tiket';
+            pdf.save(`Tiket-Mudik-${bookingCode}.pdf`);
+        } catch (error) {
+            console.error('PDF Generation error:', error);
+            window.print(); // Fallback to browser print
+        }
     };
 
     return (
@@ -56,7 +81,6 @@ export default function CheckStatusPage() {
             </div>
 
             <div className="max-w-xl mx-auto print:max-w-none print:w-full">
-
                 {/* Search Form - Hidden on Print */}
                 <motion.div
                     initial={{ opacity: 0, y: 20 }}
@@ -89,23 +113,21 @@ export default function CheckStatusPage() {
                                     </div>
                                 </div>
                             </div>
-
                             <SubmitButton />
                         </form>
                     </div>
                 </motion.div>
 
-                {/* Error / Pending / Rejected Messages - Hidden on Print */}
+                {/* Status Messages */}
                 <div className="print:hidden">
                     <AnimatePresence mode="wait">
                         {state.message && !state.success && (
                             <motion.div
                                 initial={{ opacity: 0, height: 0 }}
                                 animate={{ opacity: 1, height: 'auto' }}
-                                exit={{ opacity: 0, height: 0 }}
-                                className="mb-6 bg-red-50 text-red-600 p-4 rounded-xl flex items-start gap-3 border border-red-100 shadow-sm"
+                                className="mb-6 bg-red-50 text-red-600 p-4 rounded-xl flex items-start gap-3 border border-red-100"
                             >
-                                <AlertCircle className="shrink-0 mt-0.5" size={20} />
+                                <AlertCircle size={20} className="shrink-0 mt-0.5" />
                                 <p className="text-sm font-medium">{state.message}</p>
                             </motion.div>
                         )}
@@ -116,186 +138,223 @@ export default function CheckStatusPage() {
                                 animate={{ opacity: 1, scale: 1 }}
                                 className="bg-white rounded-3xl shadow-xl overflow-hidden border border-slate-100 p-8 text-center"
                             >
-                                <div className={`w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6 ${state.data.status === 'Rejected' ? 'bg-red-100 text-red-600' : 'bg-amber-100 text-amber-600'
-                                    }`}>
+                                <div className={`w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6 ${state.data.status === 'Rejected' ? 'bg-red-100 text-red-600' : 'bg-amber-100 text-amber-600'}`}>
                                     {state.data.status === 'Rejected' ? <XCircle size={40} /> : <Clock size={40} />}
                                 </div>
-                                <h2 className={`text-2xl font-bold mb-2 ${state.data.status === 'Rejected' ? 'text-red-600' : 'text-amber-600'
-                                    }`}>
+                                <h2 className={`text-2xl font-bold mb-2 ${state.data.status === 'Rejected' ? 'text-red-600' : 'text-amber-600'}`}>
                                     {state.data.status === 'Rejected' ? 'Pendaftaran Ditolak' : 'Menunggu Verifikasi'}
                                 </h2>
-                                <p className="text-slate-500 text-sm leading-relaxed max-w-sm mx-auto">
+                                <div className="text-slate-500 text-sm leading-relaxed max-w-sm mx-auto">
                                     {state.data.status === 'Rejected' ? (
-                                        <>
-                                            Mohon maaf, pendaftaran Anda tidak dapat kami proses secara detail.
-                                            {/* @ts-ignore */}
+                                        <div className="space-y-4">
+                                            <p>Mohon maaf, pendaftaran Anda tidak dapat kami proses saat ini.</p>
+
                                             {state.data.rejectionReason && (
-                                                <div className="mt-4 p-4 bg-red-50 text-red-700 border border-red-100 rounded-2xl font-bold italic shadow-sm flex items-start gap-2 justify-center">
-                                                    <Info size={16} className="shrink-0 mt-0.5" />
-                                                    {/* @ts-ignore */}
-                                                    <span>Alasan: {state.data.rejectionReason}</span>
+                                                <div className="p-4 bg-red-50 text-red-700 border border-red-100 rounded-2xl font-bold italic flex flex-col items-center gap-2">
+                                                    <span className="flex items-center gap-2 text-xs uppercase tracking-widest text-red-400">Alasan Penolakan</span>
+                                                    <span>"{state.data.rejectionReason}"</span>
                                                 </div>
                                             )}
-                                        </>
+
+                                            <div className="pt-2 border-t border-slate-100">
+                                                <p className="text-xs text-slate-400 mb-2">Jika Anda merasa ini adalah kesalahan, silakan hubungi:</p>
+                                                <a href="https://wa.me/6281234567890" target="_blank" className="inline-flex items-center gap-2 px-4 py-2 bg-green-500 text-white rounded-lg font-bold text-sm hover:bg-green-600 transition-colors">
+                                                    Chat Admin Dishub (WhatsApp)
+                                                </a>
+                                            </div>
+                                        </div>
                                     ) : (
-                                        "Pendaftaran Anda sedang dalam proses verifikasi oleh tim kami. Mohon cek status secara berkala dalam 1x24 jam."
+                                        "Data pendaftaran Anda sedang dalam proses verifikasi oleh tim Dinas Perhubungan. Mohon cek kembali secara berkala dalam 1x24 jam."
                                     )}
-                                </p>
+                                </div>
                             </motion.div>
                         )}
                     </AnimatePresence>
                 </div>
 
-                {/* APPROVED TICKET - Visible on Print */}
+                {/* TICKET - Approved status only */}
                 {state.success && state.data && state.data.status === 'Approved' && (
                     <motion.div
                         initial={{ opacity: 0, y: 20 }}
                         animate={{ opacity: 1, y: 0 }}
-                        className="print:block"
                     >
-                        {/* Download Button - Hidden on Print */}
                         <div className="flex justify-end mb-4 print:hidden">
-                            <button
-                                onClick={handlePrint}
-                                className="bg-slate-900 text-white px-5 py-2.5 rounded-lg text-sm font-bold flex items-center gap-2 hover:bg-slate-800 transition-colors shadow-lg shadow-slate-900/10"
-                            >
+                            <button onClick={handlePrint} className="bg-slate-900 text-white px-5 py-2.5 rounded-lg text-sm font-bold flex items-center gap-2 hover:bg-slate-800 transition-colors">
                                 <Download size={16} /> Unduh Tiket (PDF)
                             </button>
                         </div>
 
-                        {/* TICKET UI */}
-                        <div ref={ticketRef} className="bg-white text-slate-900 rounded-3xl overflow-hidden shadow-2xl shadow-slate-200 print:shadow-none print:border print:border-slate-300 w-full max-w-2xl mx-auto break-inside-avoid">
-                            {/* Header */}
-                            <div className="bg-gradient-to-r from-blue-900 to-slate-900 text-white p-6 md:p-8 relative overflow-hidden print:bg-slate-900 print:text-black">
-                                <div className="flex justify-between items-start relative z-10">
-                                    <div className="flex items-center gap-4">
-                                        {/* Logo Placeholder */}
-                                        <div className="w-12 h-12 bg-white/10 backdrop-blur-sm rounded-xl flex items-center justify-center border border-white/20">
-                                            <Bus className="text-white" size={24} />
-                                        </div>
-                                        <div>
-                                            <p className="text-[10px] uppercase tracking-widest text-slate-300 mb-0.5">E-Tiket Resmi</p>
-                                            <h1 className="text-xl md:text-2xl font-black italic tracking-tighter">BERANI MUDIK 2026</h1>
-                                            <p className="text-xs text-slate-300">Provinsi Sulawesi Tengah</p>
-                                        </div>
-                                    </div>
-                                    <div className="text-right hidden sm:block">
-                                        <p className="text-[10px] uppercase tracking-widest text-slate-400">Kode Booking</p>
-                                        <p className="text-2xl md:text-3xl font-mono font-bold tracking-widest text-white">{state.data.bookingCode}</p>
-                                    </div>
-                                </div>
-                                {/* Mobile Booking Code */}
-                                <div className="mt-6 pt-6 border-t border-white/10 sm:hidden">
-                                    <p className="text-[10px] uppercase tracking-widest text-slate-400">Kode Booking</p>
-                                    <p className="text-3xl font-mono font-bold tracking-widest text-white">{state.data.bookingCode}</p>
-                                </div>
-                            </div>
-
-                            {/* Ticket Body */}
-                            <div className="p-6 md:p-8 bg-white relative">
-                                {/* Decor cutouts */}
-                                <div className="absolute top-0 -left-3 w-6 h-6 bg-slate-50 rounded-full print:hidden" />
-                                <div className="absolute top-0 -right-3 w-6 h-6 bg-slate-50 rounded-full print:hidden" />
-
-                                {/* Main Journey Info */}
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
-                                    <div>
-                                        <p className="text-xs text-slate-400 uppercase font-bold tracking-wider mb-2">Tujuan Perjalanan</p>
-                                        <div className="flex items-start gap-3">
-                                            <MapPin className="text-blue-600 mt-1" size={24} />
-                                            <div>
-                                                <p className="text-2xl font-bold text-slate-900">{state.data.tujuan}</p>
-                                                <p className="text-sm text-slate-500">Sulawesi Tengah</p>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div>
-                                        <p className="text-xs text-slate-400 uppercase font-bold tracking-wider mb-2">Jadwal Keberangkatan</p>
-                                        <div className="flex items-start gap-3">
-                                            <Calendar className="text-blue-600 mt-1" size={24} />
-                                            <div>
-                                                <p className="text-lg font-bold text-slate-900">
-                                                    {state.data.event?.departureDate ? new Date(state.data.event.departureDate).toLocaleDateString('id-ID', {
-                                                        weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
-                                                    }) : 'Jadwal Menyusul'}
-                                                </p>
-                                                <div className="flex items-center gap-2 text-sm text-slate-500 mt-1">
-                                                    <Clock size={14} />
-                                                    {state.data.event?.departureDate ? new Date(state.data.event.departureDate).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WITA' : '--:--'}
+                        {(() => {
+                            const data = state.data as any;
+                            return (
+                                <div ref={ticketRef} className="bg-white text-slate-900 rounded-xl overflow-hidden shadow-2xl print:shadow-none border border-slate-200 w-full max-w-4xl mx-auto flex flex-col md:flex-row font-sans min-h-[250px]">
+                                    {/* MAIN SECTION */}
+                                    <div className="flex-[3] relative bg-white border-b md:border-b-0 md:border-r-2 md:border-dashed border-slate-200">
+                                        {/* Colored Header Strip */}
+                                        <div className="h-16 bg-blue-900 w-full flex items-center px-6 justify-between">
+                                            <div className="flex gap-4 items-center">
+                                                <div className="flex items-center gap-3">
+                                                    <img src="/logo-sulteng.png" alt="Logo Sulteng" className="h-8 md:h-10 w-auto" />
+                                                    <div className="w-px h-6 bg-white/20" />
+                                                    <img src="/logo-dishub.png" alt="Logo Dishub" className="h-8 md:h-10 w-auto" />
                                                 </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {/* Bus Info Card */}
-                                <div className="bg-slate-50 rounded-xl p-5 border border-slate-100 mb-8 flex items-center justify-between">
-                                    <div className="flex items-center gap-4">
-                                        <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center text-blue-600">
-                                            <Bus size={20} />
-                                        </div>
-                                        <div>
-                                            <p className="text-xs text-slate-500 font-bold uppercase">Armada Bus</p>
-                                            <p className="font-bold text-slate-900 text-lg">{state.data.bus?.name || 'Belum Ditentukan'}</p>
-                                        </div>
-                                    </div>
-                                    <div className="text-right">
-                                        <p className="text-xs text-slate-500 font-bold uppercase">Plat Nomor</p>
-                                        <p className="font-mono font-bold text-slate-900">{state.data.bus?.nopol || '---'}</p>
-                                    </div>
-                                </div>
-
-                                {/* Passengers List */}
-                                <div className="border-t border-slate-100 pt-6">
-                                    <p className="text-xs text-slate-400 uppercase font-bold tracking-wider mb-4 flex items-center gap-2">
-                                        <Users size={14} /> Daftar Penumpang ({1 + (state.data.groupMembers?.length || 0)} Orang)
-                                    </p>
-
-                                    <div className="space-y-3">
-                                        {/* Main Passenger */}
-                                        <div className="flex justify-between items-center py-2 border-b border-slate-50 last:border-0">
-                                            <div>
-                                                <p className="font-bold text-slate-900 text-sm uppercase">{state.data.nama} <span className="text-[10px] bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded ml-2">UTAMA</span></p>
-                                                <p className="text-xs text-slate-400 font-mono mt-0.5">{state.data.nik}</p>
+                                                <div className="flex flex-col ml-1">
+                                                    <div className="flex gap-0.5">
+                                                        {['B', 'E', 'R', 'A', 'N', 'I'].map((l, i) => (
+                                                            <span key={i} className="text-[10px] font-black text-white leading-none tracking-tighter">{l}</span>
+                                                        ))}
+                                                        <span className="w-1" />
+                                                        {['M', 'U', 'D', 'I', 'K'].map((l, i) => (
+                                                            <span key={i} className="text-[10px] font-black text-amber-500 leading-none tracking-tighter">{l}</span>
+                                                        ))}
+                                                    </div>
+                                                    <p className="text-[6px] font-black text-white/60 uppercase tracking-[0.2em] leading-none mt-1 text-left">Dishub Prov. Sulteng</p>
+                                                </div>
                                             </div>
                                             <div className="text-right">
-                                                <span className="text-xs font-bold text-green-600 bg-green-50 px-2 py-1 rounded">Approved</span>
+                                                <span className="text-[8px] font-black text-white/30 uppercase tracking-[0.2em] block leading-none">Official</span>
+                                                <span className="text-[10px] font-black text-white italic uppercase tracking-tighter">Boarding Pass</span>
                                             </div>
                                         </div>
 
-                                        {/* Group Members */}
-                                        {state.data.groupMembers?.map((member: any, idx: number) => (
-                                            <div key={idx} className="flex justify-between items-center py-2 border-b border-slate-50 last:border-0">
+                                        <div className="p-6 grid grid-cols-12 gap-y-4">
+                                            {/* Top Row: Departure Point, Date/Time & Booking code */}
+                                            <div className="col-span-5 md:col-span-4 space-y-0.5">
+                                                <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest leading-none">Keberangkatan</p>
+                                                <p className="text-sm font-black text-slate-800 uppercase truncate">
+                                                    {data.segments?.[0]?.route?.departurePoint
+                                                        || data.bus?.route?.departurePoint
+                                                        || '---'}
+                                                </p>
+                                            </div>
+
+                                            {/* NEW: Date & Time */}
+                                            <div className="col-span-4 md:col-span-4 space-y-0.5">
+                                                <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest leading-none">Waktu</p>
                                                 <div>
-                                                    <p className="font-bold text-slate-700 text-sm uppercase">{member.nama}</p>
-                                                    <p className="text-xs text-slate-400 font-mono mt-0.5">{member.nik}</p>
-                                                </div>
-                                                <div className="text-right">
-                                                    <span className={`text-xs font-bold px-2 py-1 rounded ${member.status === 'Approved' ? 'bg-green-50 text-green-600' : 'bg-slate-100 text-slate-500'
-                                                        }`}>{member.status}</span>
+                                                    <p className="text-sm font-black text-slate-800 uppercase leading-none">
+                                                        {data.segments?.[0]?.route?.departureDate
+                                                            ? new Date(data.segments[0].route.departureDate).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
+                                                            : (data.event?.departureDate
+                                                                ? new Date(data.event.departureDate).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
+                                                                : '---')}
+                                                    </p>
+                                                    <p className="text-[9px] font-bold text-slate-500 mt-0.5 font-mono">
+                                                        {data.segments?.[0]?.route?.departureDate
+                                                            ? new Date(data.segments[0].route.departureDate).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace('.', ':') + ' WITA'
+                                                            : '08:00 WITA'}
+                                                    </p>
                                                 </div>
                                             </div>
-                                        ))}
-                                    </div>
-                                </div>
-                            </div>
 
-                            {/* Footer */}
-                            <div className="bg-slate-900 p-6 md:p-8 text-white flex flex-col md:flex-row justify-between items-center gap-6 print:bg-slate-900 print:text-black">
-                                <div className="flex items-center gap-4">
-                                    <div className="bg-white p-2 rounded-lg">
-                                        <QrCode size={64} className="text-slate-900" />
+                                            <div className="col-span-3 md:col-span-4 text-right space-y-0.5">
+                                                <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest leading-none">Booking Ref</p>
+                                                <p className="text-sm font-black text-blue-900 font-mono tracking-tighter">{data.bookingCode}</p>
+                                            </div>
+
+                                            {/* Mid Row: Destination & Total Kursi */}
+                                            <div className="col-span-12 py-2">
+                                                <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest leading-none mb-1">Destinasi Utama</p>
+                                                <h2 className="text-4xl font-black text-slate-900 tracking-tighter uppercase leading-none italic">{data.tujuan}</h2>
+                                                <p className="text-[10px] font-bold text-slate-500 mt-1">Via: {data.segments?.[0]?.route?.origin?.name || data.asal || 'Kota Palu'}</p>
+                                            </div>
+
+                                            {/* Bottom Row: Name & Fleet */}
+                                            <div className="col-span-8 space-y-0.5 pt-2">
+                                                <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest leading-none">Nama Pendaftar Utama</p>
+                                                <p className="text-sm font-black text-slate-800 uppercase truncate pr-4">{data.nama}</p>
+                                                <p className="text-[9px] font-bold text-slate-400 font-mono">NIK: {data.nik}</p>
+
+                                                {/* NEW: LIST OF FAMILY MEMBERS */}
+                                                {data.groupMembers && data.groupMembers.length > 0 && (
+                                                    <div className="mt-3 py-2 px-3 bg-slate-50 rounded-xl border border-slate-100">
+                                                        <p className="text-[7px] font-black text-blue-500 uppercase tracking-widest mb-1.5">Peserta Tambahan / Keluarga</p>
+                                                        <div className="grid grid-cols-1 gap-y-1.5 max-h-[100px] overflow-y-auto pr-1">
+                                                            {data.groupMembers.map((member: any, idx: number) => (
+                                                                <div key={member.id} className="flex items-center justify-between gap-2 border-b border-white pb-1 italic">
+                                                                    <div className="flex items-center gap-1.5 min-w-0">
+                                                                        <span className="text-[8px] font-bold text-slate-400">{idx + 2}.</span>
+                                                                        <p className="text-[9px] font-black text-slate-700 uppercase truncate">{member.nama}</p>
+                                                                    </div>
+                                                                    <span className="text-[8px] text-slate-400 font-mono shrink-0">{member.nik}</span>
+                                                                </div>
+                                                            ))}
+                                                        </div>
+                                                    </div>
+                                                )}
+                                            </div>
+                                            <div className="col-span-4 pt-2 text-right">
+                                                <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest leading-none">Total Peserta</p>
+                                                <p className="text-4xl font-black text-blue-700 leading-none mr-1">{1 + (data.groupMembers?.length || 0)}</p>
+                                                <p className="text-[8px] font-bold text-slate-400 uppercase mt-1">Orang</p>
+                                            </div>
+
+                                            {/* Fleet Info Footer */}
+                                            <div className="col-span-12 pt-4 border-t border-slate-50 flex justify-between items-end">
+                                                <div className="flex gap-4">
+                                                    <div>
+                                                        <p className="text-[7px] font-black text-slate-300 uppercase tracking-widest mb-0.5">Armada / Bus</p>
+                                                        <p className="text-[10px] font-black text-slate-600">{data.bus?.name || 'Menunggu Armada'}</p>
+                                                    </div>
+                                                    <div>
+                                                        <p className="text-[7px] font-black text-slate-300 uppercase tracking-widest mb-0.5">Nomor Polisi</p>
+                                                        <p className="text-[10px] font-bold text-slate-600 font-mono">{data.bus?.nopol || '---'}</p>
+                                                    </div>
+                                                </div>
+                                                <p className="text-[8px] font-black text-blue-600 italic tracking-tighter">Dishub Prov. Sulawesi Tengah</p>
+                                            </div>
+                                        </div>
                                     </div>
-                                    <div className="text-xs text-slate-400 max-w-[200px]">
-                                        <p>Tunjukkan QR Code ini kepada petugas saat keberangkatan.</p>
+
+                                    {/* STUB SECTION (Counterfoil) */}
+                                    <div className="flex-1 bg-slate-50/50 p-6 flex flex-col justify-between relative">
+                                        {/* Ticket Stub Punches */}
+                                        <div className="hidden md:block absolute -left-3 top-[-12px] w-6 h-6 bg-white rounded-full border border-slate-200" />
+                                        <div className="hidden md:block absolute -left-3 bottom-[-12px] w-6 h-6 bg-white rounded-full border border-slate-200" />
+
+                                        {/* Stub Header */}
+                                        <div className="space-y-4">
+                                            <div className="flex justify-between items-start">
+                                                <div className="space-y-0.5">
+                                                    <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest leading-none">Booking</p>
+                                                    <p className="text-sm font-black text-slate-900 leading-none">{data.bookingCode}</p>
+                                                </div>
+                                                <div className="bg-slate-900/5 p-1 rounded">
+                                                    <p className="text-[7px] font-black text-slate-800 leading-none">STUB</p>
+                                                </div>
+                                            </div>
+
+                                            <div className="space-y-0.5">
+                                                <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest leading-none">Nama</p>
+                                                <p className="text-[10px] font-black text-slate-800 uppercase truncate">{data.nama}</p>
+                                            </div>
+
+                                            <div className="space-y-0.5 pt-2">
+                                                <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest leading-none">Destinasi</p>
+                                                <p className="text-sm font-black text-slate-900 uppercase leading-tight font-black">{data.tujuan}</p>
+                                            </div>
+                                        </div>
+
+                                        {/* Stub Footer */}
+                                        <div className="flex justify-between items-end border-t border-slate-200 pt-4 mt-auto">
+                                            <div>
+                                                <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest leading-none mb-1">Peserta</p>
+                                                <p className="text-2xl font-black text-blue-900 leading-none">{1 + (data.groupMembers?.length || 0)}</p>
+                                            </div>
+                                            <div className="flex flex-col items-end gap-2">
+                                                <div className="p-1.5 bg-white rounded-lg border border-slate-100">
+                                                    <QrCode size={20} className="text-slate-400" />
+                                                </div>
+                                                <div className="text-right">
+                                                    <p className="text-[6px] font-black text-slate-300 uppercase leading-none">Berani Mudik</p>
+                                                    <p className="text-[6px] font-black text-slate-300 leading-none">2026 Official</p>
+                                                </div>
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
-                                <div className="text-center md:text-right">
-                                    <p className="text-[10px] text-slate-500 uppercase tracking-widest mb-1">Dicetak pada</p>
-                                    <p className="text-xs font-mono text-slate-300">{new Date().toLocaleString('id-ID')}</p>
-                                </div>
-                            </div>
-                        </div>
+                            );
+                        })()}
                     </motion.div>
                 )}
             </div>

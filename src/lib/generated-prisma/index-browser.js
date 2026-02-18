@@ -192,6 +192,7 @@ exports.Prisma.RouteScalarFieldEnum = {
   price: 'price',
   duration: 'duration',
   departureDate: 'departureDate',
+  departurePoint: 'departurePoint',
   isActive: 'isActive',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
@@ -227,7 +228,8 @@ exports.Prisma.RegistrantScalarFieldEnum = {
   seatNumber: 'seatNumber',
   ticketCode: 'ticketCode',
   jenisKelamin: 'jenisKelamin',
-  rejectionReason: 'rejectionReason'
+  rejectionReason: 'rejectionReason',
+  armadaId: 'armadaId'
 };
 
 exports.Prisma.BookingSegmentScalarFieldEnum = {

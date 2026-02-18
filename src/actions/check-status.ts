@@ -33,7 +33,18 @@ export async function checkStatus(prevState: any, formData: FormData) {
             },
             include: {
                 event: true,
-                bus: true
+                bus: true,
+                segments: {
+                    include: {
+                        route: {
+                            include: {
+                                origin: true,
+                                destination: true
+                            },
+                            // departurePoint and departureDate are scalar fields, included by default
+                        }
+                    }
+                }
             },
             orderBy: {
                 createdAt: 'asc' // Assume the first created is the main one
@@ -61,19 +72,23 @@ export async function checkStatus(prevState: any, formData: FormData) {
             }
         });
 
+        // Serialize to handle Decimal and other non-serializable objects
+        const serializedRegistrant = JSON.parse(JSON.stringify(registrant));
+        const serializedGroupMembers = JSON.parse(JSON.stringify(groupMembers));
+
         return {
             success: true,
             data: {
-                ...registrant,
-                groupMembers
+                ...serializedRegistrant,
+                groupMembers: serializedGroupMembers
             },
         };
 
-    } catch (error) {
+    } catch (error: any) {
         console.error("Check Status Error:", error);
         return {
             success: false,
-            message: "Terjadi kesalahan sistem. Silakan coba lagi.",
+            message: `Terjadi kesalahan sistem: ${error.message || error}`,
         };
     }
 }

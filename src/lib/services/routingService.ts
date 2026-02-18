@@ -31,6 +31,11 @@ export class RoutingService {
                 origin: true,
                 destination: true,
                 transportGroup: true,
+                bus: {
+                    include: {
+                        Armada: true
+                    }
+                }
             },
         });
 
@@ -153,7 +158,11 @@ export class RoutingService {
                     origin: true,
                     destination: true,
                     transportGroup: true,
-                    bus: true
+                    bus: {
+                        include: {
+                            Armada: true
+                        }
+                    }
                 }
             });
 

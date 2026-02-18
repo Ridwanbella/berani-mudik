@@ -289,8 +289,8 @@ export default function RegistrantFormModal({ registrant, onClose, onSuccess }: 
                                             name="status"
                                             defaultValue={mainData.status}
                                             className={`w-full px-4 py-3.5 border rounded-2xl font-bold text-sm focus:outline-none transition-all cursor-pointer appearance-none ${mainData.status === 'Approved' ? 'bg-green-50 border-green-200 text-green-700' :
-                                                    mainData.status === 'Rejected' ? 'bg-red-50 border-red-200 text-red-700' :
-                                                        'bg-amber-50 border-amber-200 text-amber-700'
+                                                mainData.status === 'Rejected' ? 'bg-red-50 border-red-200 text-red-700' :
+                                                    'bg-amber-50 border-amber-200 text-amber-700'
                                                 }`}
                                         >
                                             <option value="Pending">🟡 Pending / Menunggu</option>

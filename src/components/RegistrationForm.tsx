@@ -106,6 +106,26 @@ export default function RegistrationForm() {
         fetchEvent();
     }, []);
 
+    const handleRouteSearch = useCallback(async () => {
+        if (!originId || !destinationId || !activeEvent) return;
+        setIsSearchingRoutes(true);
+        setRouteOptions([]);
+        try {
+            const res = await findRoutesAction(originId, destinationId, activeEvent.id);
+            if (res.success) setRouteOptions(res.routes);
+            else alert(res.message);
+        } finally {
+            setIsSearchingRoutes(false);
+        }
+    }, [originId, destinationId, activeEvent]);
+
+    // Auto-search when selection changes in Step 2
+    useEffect(() => {
+        if (step === 2 && originId && destinationId) {
+            handleRouteSearch();
+        }
+    }, [step, originId, destinationId, handleRouteSearch]);
+
     useEffect(() => {
         const timer = setTimeout(async () => {
             if (formData.nik.length === 16) {
@@ -401,21 +421,24 @@ export default function RegistrationForm() {
         const isSelected = selectedRouteIds.length > 0 && JSON.stringify(selectedRouteIds) === JSON.stringify(option.segments.map((s: any) => s.id));
         const totalDuration = option.totalDuration;
         const isTransit = option.segments.length > 1;
-        const minQuota = Math.min(...option.segments.map((s: any) => s.quota));
-        const isFull = minQuota <= 0;
+
+        // Calculate dynamic remaining quota
+        const totalPassengers = passengers.length + 1;
+        const minRemaining = Math.min(...option.segments.map((s: any) => (s.capacityTotal || 0) - (s.capacityUsed || 0)));
+        const isFull = minRemaining < totalPassengers;
         const isAlternative = option.isAlternative;
 
         return (
             <div
                 key={idx}
                 onClick={() => {
-                    const full = minQuota <= 0;
-                    setIsWaitingListMode(full);
+                    // Even if full, allow selecting to enter waiting list mode
+                    setIsWaitingListMode(isFull);
                     setSelectedRouteIds(option.segments.map((s: any) => s.id));
                     setFormData(prev => ({ ...prev, tujuan: option.segments[option.segments.length - 1].destination.name }));
                     setErrors(prev => { const n = { ...prev }; delete n.tujuan; return n; });
                 }}
-                className={`p-4 rounded-xl border-2 cursor-pointer transition-all relative ${isSelected ? (isWaitingListMode && isFull ? 'border-amber-500 bg-amber-50/50' : 'border-blue-500 bg-blue-50/50') : 'border-slate-100 bg-white hover:border-blue-200'} ${isAlternative ? 'border-dashed' : ''}`}
+                className={`p-4 rounded-xl border-2 cursor-pointer transition-all relative ${isSelected ? (isFull ? 'border-amber-500 bg-amber-50/50' : 'border-blue-500 bg-blue-50/50') : 'border-slate-100 bg-white hover:border-blue-200'} ${isAlternative ? 'border-dashed' : ''} ${isFull && !isSelected ? 'opacity-80' : ''}`}
             >
                 {isAlternative && option.lineName && (
                     <div className="absolute -top-2.5 left-4 px-2 py-0.5 bg-slate-100 rounded text-[9px] font-bold text-slate-500 border border-slate-200 uppercase tracking-tighter">
@@ -424,34 +447,80 @@ export default function RegistrationForm() {
                 )}
 
                 <div className="flex justify-between items-start mb-3">
-                    <div className="flex items-center gap-2">
-                        <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded ${isTransit ? 'bg-orange-100 text-orange-600' : 'bg-green-100 text-green-600'}`}>
-                            {isTransit ? 'Transit' : 'Langsung'}
-                        </span>
-                        {isFull && <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-red-100 text-red-600">Penuh (Waiting List)</span>}
+                    <div className="flex flex-col gap-1.5">
+                        <div className="flex items-center gap-2">
+                            <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded ${isTransit ? 'bg-orange-100 text-orange-600' : 'bg-green-100 text-green-600'}`}>
+                                {isTransit ? 'Transit' : 'Langsung'}
+                            </span>
+                            {isFull ? (
+                                <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-amber-100 text-amber-700 flex items-center gap-1">
+                                    <AlertCircle size={10} /> Penuh (Daftar Tunggu)
+                                </span>
+                            ) : (
+                                <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-blue-100 text-blue-600 flex items-center gap-1">
+                                    <Check size={10} /> Kursi Tersedia
+                                </span>
+                            )}
+                        </div>
                     </div>
                     <div className="text-right">
-                        <span className="block text-xs text-slate-400 font-medium tracking-tighter">Estimasi</span>
+                        <span className="block text-[10px] text-slate-400 font-bold uppercase tracking-tight">Estimasi</span>
                         <span className="block text-sm font-black text-slate-900">{totalDuration ? `${Math.floor(totalDuration / 60)}j ${totalDuration % 60}m` : '-'}</span>
                     </div>
                 </div>
 
-                <div className="space-y-2 mb-4">
-                    {option.segments.map((seg: any, i: number) => (
-                        <div key={i} className="flex items-center gap-2 text-sm text-slate-700">
-                            <div className="w-2 h-2 rounded-full bg-slate-300" />
-                            <span className="font-bold">{seg.origin.name}</span>
-                            <ArrowRight size={12} className="text-slate-400" />
-                            <span className="font-bold">{seg.destination.name}</span>
-                        </div>
-                    ))}
+                <div className="space-y-3 mb-4">
+                    {option.segments.map((seg: any, i: number) => {
+                        const busName = seg.bus?.Armada?.name || seg.bus?.name || seg.transportGroup?.name || "Bus Mudik";
+                        const plate = seg.bus?.nopol;
+                        const terminal = seg.bus?.Armada?.terminal;
+
+                        return (
+                            <div key={i} className="relative pl-4 border-l-2 border-slate-100 space-y-2">
+                                <div className="absolute -left-[5px] top-1.5 w-2 h-2 rounded-full bg-slate-200" />
+
+                                <div className="flex items-center gap-2 text-sm text-slate-700">
+                                    <span className="font-bold">{seg.origin.name}</span>
+                                    <ArrowRight size={12} className="text-slate-400" />
+                                    <span className="font-bold">{seg.destination.name}</span>
+                                </div>
+
+                                <div className="flex flex-wrap gap-2 text-[10px]">
+                                    <div className="flex items-center gap-1 bg-slate-50 border border-slate-100 px-2 py-1 rounded-md text-slate-600 font-bold">
+                                        <Bus size={10} /> {busName}
+                                    </div>
+                                    {plate && (
+                                        <div className="flex items-center gap-1 bg-blue-50 border border-blue-100 px-2 py-1 rounded-md text-blue-600 font-bold">
+                                            {plate}
+                                        </div>
+                                    )}
+                                    {terminal && (
+                                        <div className="flex items-center gap-1 bg-slate-50 border border-slate-100 px-2 py-1 rounded-md text-slate-500">
+                                            <MapPin size={10} /> {terminal}
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        );
+                    })}
                 </div>
 
                 <div className="flex justify-between items-center border-t border-slate-100 pt-3">
-                    <div className="text-xs text-slate-500 font-medium">
-                        Sisa Kuota: <span className={`font-black ${minQuota < 5 ? 'text-red-500' : 'text-green-600'}`}>{minQuota} Kursi</span>
+                    <div className="flex flex-col">
+                        <span className="text-[9px] text-slate-400 font-bold uppercase tracking-widest">Sisa Kursi</span>
+                        <span className={`text-xs font-black ${isFull ? 'text-red-500' : 'text-green-600'}`}>
+                            {minRemaining > 0 ? `${minRemaining} Bangku Kosong` : 'Sudah Penuh'}
+                        </span>
                     </div>
-                    {isSelected && <div className={`text-white p-1 rounded-full ${isWaitingListMode && isFull ? 'bg-amber-500' : 'bg-blue-600'}`}><Check size={14} /></div>}
+                    {isSelected && (
+                        <motion.div
+                            initial={{ scale: 0 }}
+                            animate={{ scale: 1 }}
+                            className={`text-white p-1.5 rounded-full ${isFull ? 'bg-amber-500' : 'bg-blue-600'}`}
+                        >
+                            <Check size={14} strokeWidth={3} />
+                        </motion.div>
+                    )}
                 </div>
             </div>
         );
@@ -494,27 +563,30 @@ export default function RegistrationForm() {
                     </div>
 
                     <div className="space-y-3">
-                        <button
-                            onClick={() => {
-                                // KONFIGURASI WA TUJUAN:
-                                const ADMIN_WA = '';
+                        {(() => {
+                            // Generate lists
+                            const familyList = passengers.map((p, i) => `${i + 1}. ${p.nama} (${p.hubungan})`).join('\n');
+                            const totalPax = passengers.length + 1;
 
-                                // Format Phone Pendaftar: 08xx -> 628xx
-                                let userPhone = formData.phone.replace(/\D/g, '');
-                                if (userPhone.startsWith('0')) userPhone = '62' + userPhone.slice(1);
+                            const msg = encodeURIComponent(`*BUKTI PENDAFTARAN MUDIK GRATIS 2026*\n--------------------------------\n*KODE BOOKING: ${bookingResult?.data?.bookingCode}*\n--------------------------------\n\n*DATA UTAMA:*\nNama: ${formData.nama}\nNIK: ${formData.nik}\nTujuan: ${formData.tujuan}\n\n*ANGGOTA KELUARGA (${passengers.length}):*\n${familyList || '-'}\n\n*TOTAL: ${totalPax} Orang*\n\n*Status: Menunggu Verifikasi (1x24 Jam)*\n\nSimpan pesan ini sebagai bukti pendaftaran yang sah.\n_Dinas Perhubungan Prov. Sulawesi Tengah_`);
 
-                                // Tentukan Tujuan
-                                const targetPhone = ADMIN_WA || userPhone;
-
-                                const msg = encodeURIComponent(`*BUKTI PENDAFTARAN MUDIK GRATIS 2026*\n--------------------------------\n*KODE BOOKING: ${bookingResult?.data?.bookingCode}*\n--------------------------------\n\nNama: ${formData.nama}\nTTL: ${formData.tempat_lahir}, ${formData.tanggal_lahir}\nNIK: ${formData.nik}\nTujuan: ${formData.tujuan}\nPenumpang: ${passengers.length + 1} Orang\n\n*Status: Menunggu Verifikasi*\n\nSimpan pesan ini sebagai bukti pendaftaran yang sah.\n_Dinas Perhubungan Prov. Sulawesi Tengah_`);
-
-                                window.open(`https://api.whatsapp.com/send?phone=${targetPhone}&text=${msg}`, '_blank');
-                            }}
-                            className="w-full bg-[#25D366] hover:bg-[#22c55e] text-white py-3 rounded-lg font-bold text-xs uppercase tracking-widest transition-all shadow-sm flex items-center justify-center gap-2"
-                        >
-                            <svg viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z" /></svg>
-                            Simpan Bukti ke WhatsApp
-                        </button>
+                            return (
+                                <button
+                                    onClick={() => {
+                                        // KONFIGURASI WA TUJUAN:
+                                        const ADMIN_WA = '';
+                                        let userPhone = formData.phone.replace(/\D/g, '');
+                                        if (userPhone.startsWith('0')) userPhone = '62' + userPhone.slice(1);
+                                        const targetPhone = ADMIN_WA || userPhone;
+                                        window.open(`https://api.whatsapp.com/send?phone=${targetPhone}&text=${msg}`, '_blank');
+                                    }}
+                                    className="w-full bg-[#25D366] hover:bg-[#22c55e] text-white py-3 rounded-lg font-bold text-xs uppercase tracking-widest transition-all shadow-sm flex items-center justify-center gap-2"
+                                >
+                                    <svg viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z" /></svg>
+                                    Simpan Bukti ke WhatsApp
+                                </button>
+                            );
+                        })()}
 
                         <button
                             onClick={() => window.location.href = '/'}
@@ -604,9 +676,25 @@ export default function RegistrationForm() {
                                     Isi data dengan benar sesuai identitas KTP (Kartu Tanda Penduduk)
                                 </p>
                             </div>
-                            <div className="hidden md:block text-right">
-                                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Periode Pendaftaran</p>
-                                <p className="text-xs font-bold text-slate-700">Maret - April 2026</p>
+                            <div className="text-center md:text-right">
+                                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-0.5">Periode Pendaftaran</p>
+                                {isLoadingEvent ? (
+                                    <div className="h-4 w-36 bg-slate-200 animate-pulse rounded mx-auto md:ml-auto md:mr-0" />
+                                ) : activeEvent ? (
+                                    <>
+                                        <p className="text-xs font-black text-slate-800">
+                                            {new Date(activeEvent.startDate).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}
+                                            {' — '}
+                                            {new Date(activeEvent.endDate).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}
+                                        </p>
+                                        <p className="text-[10px] text-blue-600 font-bold mt-0.5 flex items-center gap-1 justify-center md:justify-end">
+                                            <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse inline-block" />
+                                            {activeEvent.name}
+                                        </p>
+                                    </>
+                                ) : (
+                                    <p className="text-xs font-bold text-red-500">Tidak ada event aktif</p>
+                                )}
                             </div>
                         </div>
                     </div>
@@ -816,6 +904,10 @@ export default function RegistrationForm() {
                                                 </div>
                                                 <input type="file" className="hidden" accept="image/*,.pdf" onChange={handleFileChange} />
                                             </label>
+                                            <p className="text-[9px] text-slate-500 mt-1.5 flex items-start gap-1.5 opacity-80">
+                                                <Info size={11} className="shrink-0 mt-0.5 text-blue-500" />
+                                                <span>Ukuran maksimal 5 MB. Format: JPEG, JPG, PNG, PDF.</span>
+                                            </p>
                                             {errors.ktpFile && <p className="text-red-500 text-[10px] font-medium flex items-center gap-1 mt-0.5"><AlertCircle size={10} /> {errors.ktpFile}</p>}
                                             {ktpFile && !errors.ktpFile && <p className="text-[10px] text-green-600 font-medium flex items-center gap-1 mt-0.5"><Check size={10} /> File valid ({(ktpFile.size / 1024).toFixed(0)} KB)</p>}
                                         </div>
@@ -970,12 +1062,19 @@ export default function RegistrationForm() {
                                                     <select
                                                         className="w-full border rounded-xl p-3 bg-slate-50 font-bold text-slate-700 text-sm outline-none focus:ring-2 focus:ring-blue-500/20"
                                                         value={originId || ''}
-                                                        onChange={(e) => setOriginId(Number(e.target.value))}
+                                                        onChange={(e) => {
+                                                            setOriginId(Number(e.target.value));
+                                                            setRouteOptions([]); // Clear when origin changes
+                                                            setSelectedRouteIds([]);
+                                                        }}
                                                     >
                                                         <option value="">Pilih Asal</option>
                                                         {(() => {
                                                             const originIds = [...new Set(eventRoutes.map((r: any) => r.originId))];
-                                                            return locations.filter(l => originIds.includes(l.id)).map(l => <option key={l.id} value={l.id}>{l.name}</option>);
+                                                            // Filter ONLY valid origins that are also in the active routes
+                                                            return locations
+                                                                .filter(l => l.region === 'ORIGIN' && originIds.includes(l.id))
+                                                                .map(l => <option key={l.id} value={l.id}>{l.name}</option>);
                                                         })()}
                                                     </select>
                                                     <MapPin size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
@@ -987,16 +1086,18 @@ export default function RegistrationForm() {
                                                     <select
                                                         className="w-full border rounded-xl p-3 bg-slate-50 font-bold text-slate-700 text-sm outline-none focus:ring-2 focus:ring-blue-500/20"
                                                         value={destinationId || ''}
-                                                        onChange={(e) => setDestinationId(Number(e.target.value))}
+                                                        onChange={(e) => {
+                                                            setDestinationId(Number(e.target.value));
+                                                            setRouteOptions([]); // Clear when target changes
+                                                            setSelectedRouteIds([]);
+                                                        }}
                                                     >
                                                         <option value="">Pilih Tujuan</option>
                                                         {(() => {
-                                                            // 1. Destinations with direct routes from selected origin
                                                             const directDestIds = eventRoutes
                                                                 .filter((r: any) => !originId || r.originId === originId)
                                                                 .map((r: any) => r.destinationId);
 
-                                                            // 2. Destinations reachable via defined corridors (TripLines)
                                                             const corridorDestIds: number[] = [];
                                                             if (originId) {
                                                                 tripLines.forEach(line => {
@@ -1012,7 +1113,10 @@ export default function RegistrationForm() {
                                                             }
 
                                                             const finalDestIds = [...new Set([...directDestIds, ...corridorDestIds])];
-                                                            return locations.filter(l => finalDestIds.includes(l.id)).map(l => <option key={l.id} value={l.id}>{l.name}</option>);
+                                                            // Filter ONLY valid destinations (not origins) that are reachable
+                                                            return locations
+                                                                .filter(l => l.region !== 'ORIGIN' && finalDestIds.includes(l.id))
+                                                                .map(l => <option key={l.id} value={l.id}>{l.name}</option>);
                                                         })()}
                                                     </select>
                                                     <MapPin size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
@@ -1020,27 +1124,19 @@ export default function RegistrationForm() {
                                             </div>
                                         </div>
 
-                                        <button
-                                            type="button"
-                                            disabled={!originId || !destinationId || isSearchingRoutes}
-                                            onClick={async () => {
-                                                if (!originId || !destinationId || !activeEvent) return;
-                                                setIsSearchingRoutes(true);
-                                                setRouteOptions([]);
-                                                const res = await findRoutesAction(originId, destinationId, activeEvent.id);
-                                                if (res.success) setRouteOptions(res.routes);
-                                                else alert(res.message);
-                                                setIsSearchingRoutes(false);
-                                            }}
-                                            className="w-full bg-blue-600 text-white py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
-                                        >
-                                            {isSearchingRoutes ? <Loader2 size={18} className="animate-spin" /> : <Map size={18} />}
-                                            Cari Rute Tersedia
-                                        </button>
+                                        {isSearchingRoutes && (
+                                            <div className="flex flex-col items-center justify-center py-6 gap-3">
+                                                <div className="relative">
+                                                    <Loader2 size={32} className="text-blue-600 animate-spin" />
+                                                    <Bus size={14} className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-blue-400" />
+                                                </div>
+                                                <p className="text-[10px] font-bold text-slate-500 uppercase tracking-[0.3em] animate-pulse">Mencari Rute Terbaik...</p>
+                                            </div>
+                                        )}
                                     </div>
 
                                     <div className="space-y-4">
-                                        {(() => {
+                                        {routeOptions.length > 0 ? (() => {
                                             const primary = routeOptions.filter(r => !r.isAlternative);
                                             const alternatives = routeOptions.filter(r => r.isAlternative);
 
@@ -1048,7 +1144,10 @@ export default function RegistrationForm() {
                                                 <>
                                                     {primary.length > 0 && (
                                                         <div className="space-y-3">
-                                                            <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Rute Pilihan Anda ({primary.length})</p>
+                                                            <div className="flex items-center justify-between">
+                                                                <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Rute Pilihan Anda ({primary.length})</p>
+                                                                <span className="text-[10px] font-medium text-slate-400 italic">Ditemukan berdasarkan asal & tujuan</span>
+                                                            </div>
                                                             {primary.map((option, idx) => renderRouteCard(option, idx))}
                                                         </div>
                                                     )}
@@ -1057,16 +1156,22 @@ export default function RegistrationForm() {
                                                         <div className="space-y-3 mt-6">
                                                             <div className="flex items-center gap-2 mb-2">
                                                                 <div className="h-px flex-1 bg-slate-200" />
-                                                                <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">Saran Rute Lain (Satu Jalur)</p>
+                                                                <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">Opsi Rute Satu Koridor</p>
                                                                 <div className="h-px flex-1 bg-slate-200" />
                                                             </div>
-                                                            <p className="text-[10px] text-slate-500 text-center mb-4 italic">Destinasi utama mungkin penuh, berikut rute lain di koridor yang sama:</p>
+                                                            <p className="text-[9px] text-slate-500 text-center mb-4 italic">Berikut adalah rute lain yang melewati wilayah tujuan Anda:</p>
                                                             {alternatives.map((option, idx) => renderRouteCard(option, idx + primary.length))}
                                                         </div>
                                                     )}
                                                 </>
                                             );
-                                        })()}
+                                        })() : !isSearchingRoutes && originId && destinationId && (
+                                            <div className="text-center py-10 bg-slate-50/50 rounded-2xl border-2 border-dashed border-slate-200">
+                                                <AlertCircle size={24} className="mx-auto text-slate-300 mb-2" />
+                                                <p className="text-sm font-bold text-slate-500">Maaf, tidak ada rute aktif yang tersedia untuk rute tersebut.</p>
+                                                <p className="text-xs text-slate-400 mt-1">Silakan coba pilih kota asal atau tujuan lain.</p>
+                                            </div>
+                                        )}
                                     </div>
 
                                     {errors.tujuan && (
@@ -1084,27 +1189,48 @@ export default function RegistrationForm() {
                                             type="button"
                                             onClick={nextStep}
                                             disabled={!formData.tujuan || selectedRouteIds.length === 0}
-                                            className={`flex-[2] bg-slate-900 text-white font-bold py-2.5 rounded-lg shadow-sm hover:bg-black transition-all text-[10px] uppercase tracking-widest flex items-center justify-center gap-2 ${(!formData.tujuan || selectedRouteIds.length === 0) ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                            className={`flex-[2] font-bold py-2.5 rounded-lg shadow-sm transition-all text-[10px] uppercase tracking-widest flex items-center justify-center gap-2 ${(!formData.tujuan || selectedRouteIds.length === 0)
+                                                ? 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                                                : isWaitingListMode
+                                                    ? 'bg-amber-600 hover:bg-amber-700 text-white shadow-amber-200/50'
+                                                    : 'bg-slate-900 hover:bg-black text-white'
+                                                }`}
                                         >
-                                            Pilih Metode <ArrowRight size={13} />
+                                            {isWaitingListMode ? 'Lanjutkan Daftar Tunggu' : 'Lanjutkan Pendaftaran'}
+                                            <ArrowRight size={13} />
                                         </button>
                                     </div>
                                 </motion.div>
                             )}
 
                             {step === 3 && (
-                                <motion.div key="step3" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-5">
-                                    <div className="pb-3 border-b border-slate-100 flex justify-between items-center">
+                                <motion.div key="step3" initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} className="space-y-5">
+                                    <div className={`pb-3 border-b flex justify-between items-center ${isWaitingListMode ? 'border-amber-100' : 'border-slate-100'}`}>
                                         <div>
                                             <h3 className="text-sm font-bold text-slate-900">Konfirmasi Pendaftaran</h3>
                                             <p className="text-[10px] text-slate-500 mt-0.5">Pastikan seluruh data di bawah sudah benar</p>
                                         </div>
-                                        <div className={`px-2.5 py-1 rounded-md border ${isWaitingListMode ? 'bg-amber-50 border-amber-100' : 'bg-blue-50 border-blue-100'}`}>
-                                            <p className={`text-[8px] font-bold uppercase tracking-widest leading-none ${isWaitingListMode ? 'text-amber-600' : 'text-blue-600'}`}>
-                                                Status: {isWaitingListMode ? 'Daftar Tunggu' : 'Siap Kirim'}
+                                        <div className={`px-3 py-1.5 rounded-full border-2 flex items-center gap-2 ${isWaitingListMode ? 'bg-amber-50 border-amber-200 text-amber-700' : 'bg-blue-50 border-blue-200 text-blue-700'}`}>
+                                            <div className={`w-2 h-2 rounded-full animate-pulse ${isWaitingListMode ? 'bg-amber-500' : 'bg-blue-500'}`} />
+                                            <p className="text-[9px] font-black uppercase tracking-[0.15em] leading-none">
+                                                {isWaitingListMode ? 'Mode: Daftar Tunggu' : 'Mode: Reguler'}
                                             </p>
                                         </div>
                                     </div>
+
+                                    {isWaitingListMode && (
+                                        <div className="bg-amber-50 border border-amber-100 p-3 rounded-xl flex items-start gap-3">
+                                            <div className="w-8 h-8 rounded-lg bg-amber-100 flex items-center justify-center shrink-0">
+                                                <AlertCircle size={16} className="text-amber-600" />
+                                            </div>
+                                            <div>
+                                                <p className="text-[11px] font-bold text-amber-800 uppercase tracking-wide">Pemberitahuan Kuota Penuh</p>
+                                                <p className="text-[10px] text-amber-700 leading-relaxed mt-0.5">
+                                                    Rute yang Anda pilih saat ini sudah penuh. Pendaftaran Anda akan masuk ke <strong>Daftar Tunggu</strong> dan akan diprioritaskan jika terdapat pembatalan.
+                                                </p>
+                                            </div>
+                                        </div>
+                                    )}
 
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         {/* Card 1: Data Identitas */}
@@ -1164,12 +1290,37 @@ export default function RegistrationForm() {
                                                 </div>
                                                 <div className="space-y-4">
                                                     <div>
-                                                        <p className="text-[10px] text-slate-500 uppercase tracking-widest font-bold mb-1">Kota Tujuan Mudik</p>
-                                                        <div className="flex items-center gap-2 text-indigo-700 bg-indigo-50/50 p-2 rounded-lg border border-indigo-100">
-                                                            <MapPin size={16} />
-                                                            <p className="text-sm font-bold">{formData.tujuan}</p>
+                                                        <p className="text-[10px] text-slate-500 uppercase tracking-widest font-bold mb-1">Jalur Mudik Terpilih</p>
+                                                        <div className="space-y-2">
+                                                            {(() => {
+                                                                const selectedRoute = routeOptions.find(r => JSON.stringify(r.segments.map((s: any) => s.id)) === JSON.stringify(selectedRouteIds));
+                                                                if (!selectedRoute) return (
+                                                                    <div className="flex items-center gap-2 text-indigo-700 bg-indigo-50/50 p-2 rounded-lg border border-indigo-100">
+                                                                        <MapPin size={16} />
+                                                                        <p className="text-sm font-bold">{formData.tujuan}</p>
+                                                                    </div>
+                                                                );
+
+                                                                return selectedRoute.segments.map((seg: any, i: number) => (
+                                                                    <div key={i} className="flex flex-col gap-1.5 p-3 bg-indigo-50/30 rounded-xl border border-indigo-100">
+                                                                        <div className="flex items-center gap-2 text-indigo-700">
+                                                                            <span className="text-xs font-bold">{seg.origin.name}</span>
+                                                                            <ArrowRight size={10} className="text-indigo-400" />
+                                                                            <span className="text-xs font-bold">{seg.destination.name}</span>
+                                                                        </div>
+                                                                        <div className="flex items-center gap-2">
+                                                                            <div className="flex items-center gap-1 text-[9px] font-bold text-indigo-600 bg-white px-2 py-0.5 rounded shadow-sm border border-indigo-50">
+                                                                                <Bus size={9} /> {seg.bus?.Armada?.name || seg.bus?.name || "Bus Mudik"}
+                                                                            </div>
+                                                                            {seg.bus?.nopol && (
+                                                                                <span className="text-[9px] font-mono text-indigo-400">{seg.bus.nopol}</span>
+                                                                            )}
+                                                                        </div>
+                                                                    </div>
+                                                                ));
+                                                            })()}
                                                         </div>
-                                                        <p className="text-[10px] text-slate-400 mt-1.5 italic">Pastikan tujuan sesuai dengan rute yang tersedia.</p>
+                                                        <p className="text-[10px] text-slate-400 mt-1.5 italic">Pastikan rute yang Anda pilih sudah sesuai.</p>
                                                     </div>
 
                                                     <div className="pt-2 border-t border-slate-100">
