@@ -32,16 +32,26 @@ export default function LandingPage() {
   }, []);
 
   const [realStats, setRealStats] = useState({
-    totalQuota: 1000,
+    totalQuota: 0,
     totalRegistered: 0,
-    remainingQuota: 1000,
-    totalVerified: 0
+    remainingQuota: 0,
+    totalVerified: 0,
+    eventName: 'Loading...',
+    eventYear: new Date().getFullYear(),
+    registrationStart: null as Date | null,
+    registrationEnd: null as Date | null,
+    departureDate: null as Date | null
   });
 
   useEffect(() => {
     const fetchStats = async () => {
       const data = await getLandingStats();
-      setRealStats(data);
+      setRealStats({
+        ...data,
+        registrationStart: data.registrationStart ? new Date(data.registrationStart) : null,
+        registrationEnd: data.registrationEnd ? new Date(data.registrationEnd) : null,
+        departureDate: data.departureDate ? new Date(data.departureDate) : null
+      });
     };
     fetchStats();
   }, []);
@@ -51,6 +61,11 @@ export default function LandingPage() {
     { label: 'Terdaftar', value: realStats.totalRegistered.toLocaleString('id-ID'), icon: CheckCircle2, color: 'text-green-600' },
     { label: 'Sisa Kuota', value: realStats.remainingQuota.toLocaleString('id-ID'), icon: Info, color: 'text-amber-600' },
   ];
+
+  const formatDate = (date: Date | null) => {
+    if (!date) return '-';
+    return date.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+  };
 
   const kabupaten = [
     "Kota Palu", "Banggai", "Banggai Kepulauan", "Banggai Laut", "Buol",
@@ -69,7 +84,7 @@ export default function LandingPage() {
             </div>
             <div>
               <h1 className={`font-bold text-lg leading-tight ${scrolled ? 'text-blue-900' : 'text-blue-900'}`}>
-                BERANI MUDIK <span className="text-amber-500">2026</span>
+                BERANI MUDIK <span className="text-amber-500">{realStats.eventYear}</span>
               </h1>
               <p className="text-[10px] uppercase tracking-wider font-semibold text-slate-500">Dishub Prov. Sulawesi Tengah</p>
             </div>
@@ -113,7 +128,7 @@ export default function LandingPage() {
                   Ayo Mudik Aman & Nyaman Ke <span className="text-blue-600">Kampung Halaman</span>
                 </h2>
                 <p className="text-slate-600 text-lg mb-8 max-w-xl mx-auto lg:mx-0">
-                  Program Mudik Gratis Pemerintah Provinsi Sulawesi Tengah Tahun 2026. Prioritas untuk masyarakat kurang mampu, mahasiswa, dan pekerja sektor informal.
+                  Program Mudik Gratis Pemerintah Provinsi Sulawesi Tengah Tahun {realStats.eventYear}. Prioritas untuk masyarakat kurang mampu, mahasiswa, dan pekerja sektor informal.
                 </p>
                 <div className="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start">
                   <Link href="/register" className="bg-blue-600 text-white px-8 py-4 rounded-xl font-bold text-lg hover:bg-blue-700 transition-all shadow-lg shadow-blue-200 flex items-center justify-center gap-2 group">
@@ -249,11 +264,11 @@ export default function LandingPage() {
             <div className="flex flex-wrap justify-center gap-6">
               <div className="flex items-center gap-3">
                 <Calendar className="text-amber-400" />
-                <span>Pendaftaran: 1 - 25 Maret 2026</span>
+                <span>Pendaftaran: {formatDate(realStats.registrationStart)} - {formatDate(realStats.registrationEnd)}</span>
               </div>
               <div className="flex items-center gap-3">
                 <Clock className="text-amber-400" />
-                <span>Keberangkatan: 28 Maret 2026</span>
+                <span>Keberangkatan: {formatDate(realStats.departureDate)}</span>
               </div>
               <div className="flex items-center gap-3">
                 <MapPin className="text-amber-400" />
@@ -271,7 +286,7 @@ export default function LandingPage() {
             <Bus className="text-blue-500 w-8 h-8" />
             <h2 className="text-white font-bold text-2xl">BERANI MUDIK</h2>
           </div>
-          <p className="mb-4">© 2026 Dinas Perhubungan Provinsi Sulawesi Tengah</p>
+          <p className="mb-4">© {realStats.eventYear} Dinas Perhubungan Provinsi Sulawesi Tengah</p>
           <p className="text-sm">Gedung Kantor Dishub, Jl. R.A Kartini No. 35, Palu, Sulawesi Tengah</p>
           <div className="mt-8 pt-8 border-t border-slate-900">
             <p className="text-xs">Dibuat dengan dedikasi untuk melayani masyarakat Sulawesi Tengah.</p>

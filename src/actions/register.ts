@@ -8,7 +8,7 @@ import { BookingService } from '@/lib/services/bookingService';
 
 const registerSchema = z.object({
     nik: z.string().length(16, "NIK harus 16 digit"),
-    nama: z.string().min(3, "Nama sesuai KTP"),
+    nama: z.string().min(3, "Nama sesuai KTP/KK"),
     tempat_lahir: z.string().min(3, "Tempat lahir wajib diisi"),
     tanggal_lahir: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Tanggal lahir tidak valid"),
     phone: z.string().min(10, "Nomor WhatsApp aktif"),
@@ -193,7 +193,7 @@ export async function submitRegistration(prevState: any, formData: FormData) {
 
             if (uploadError) {
                 console.error("Upload Error:", uploadError);
-                return { success: false, message: "Gagal unggah KTP." };
+                return { success: false, message: "Gagal unggah dokumen identitas." };
             }
             ktpUrl = `ktp/${fileName}`;
         }

@@ -7,12 +7,14 @@ import {
     X, Users, ChevronDown, ChevronLeft,
     ChevronRight, Loader2, RefreshCw, Edit, Trash2, Printer,
     Calendar, FileText, FileSpreadsheet, SlidersHorizontal,
-    CheckCircle2, Clock, XCircle, Bus, RotateCcw
+    CheckCircle2, Clock, XCircle, Bus, RotateCcw,
+    Phone, MessageCircle
 } from 'lucide-react';
 import { getRegistrants, deleteRegistrant, deleteAllRegistrants } from '@/actions/dashboard';
 import RegistrantDetailModal from '../../components/RegistrantDetailModal';
 import RegistrantFormModal from '../../components/RegistrantFormModal';
 import DeleteConfirmationModal from '../../components/DeleteConfirmationModal';
+import ConfirmationModal from '../../components/ConfirmationModal';
 import { motion, AnimatePresence } from 'framer-motion';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -68,6 +70,7 @@ export default function PemudikTable({ initialData, currentPage, totalPages, tot
     const [deletingId, setDeletingId] = useState<string | null>(null);
     const [deletingName, setDeletingName] = useState<string>('');
     const [showDeleteAllConfirm, setShowDeleteAllConfirm] = useState(false);
+    const [cancelVerificationId, setCancelVerificationId] = useState<string | null>(null);
     const [showPrintMenu, setShowPrintMenu] = useState(false);
 
     // Dropdown State
@@ -164,7 +167,7 @@ export default function PemudikTable({ initialData, currentPage, totalPages, tot
         try {
             const res = await getRegistrants(1, -1, search, status, tujuan, true, true, eventId);
             if (res.registrants) {
-                const headers = ['No', 'Kode Booking', 'Event', 'NIK', 'Nama Lengkap', 'No HP', 'Asal', 'Tujuan', 'Bus', 'No Polisi', 'Status', 'Tanggal Daftar'];
+                const headers = ['No', 'Booking', 'Nama', 'NIK', 'JK', 'TTL', 'No. HP', 'Asal', 'Tujuan', 'Armada', 'Kursi', 'Status', 'Tanggal Daftar'];
                 const rows: any[] = [];
                 let globalIndex = 1;
                 res.registrants.forEach((r: any) => {
@@ -172,16 +175,17 @@ export default function PemudikTable({ initialData, currentPage, totalPages, tot
                     rows.push([
                         globalIndex++,
                         r.bookingCode,
-                        r.event?.name || '-',
-                        `'${r.nik}`,
                         r.nama,
-                        r.phone,
+                        "'" + r.nik, // Force string in Excel
+                        r.jenisKelamin || '-',
+                        `${r.tempat_lahir || ''}${r.tempat_lahir && r.tanggal_lahir ? ', ' : ''}${r.tanggal_lahir ? new Date(r.tanggal_lahir).toLocaleDateString('id-ID') : ''}`,
+                        "'" + (r.phone || '-'),
                         r.asal || 'Palu',
                         r.tujuan,
                         r.bus?.name || '-',
-                        r.bus?.nopol || '-',
+                        r.seatNumber || (r.passengerCount > 1 ? `${r.passengerCount} Kursi` : '-'),
                         r.status,
-                        new Date(r.createdAt).toLocaleDateString('id-ID'),
+                        new Date(r.createdAt).toLocaleDateString('id-ID')
                     ]);
 
                     // Family
@@ -190,14 +194,15 @@ export default function PemudikTable({ initialData, currentPage, totalPages, tot
                             rows.push([
                                 globalIndex++,
                                 r.bookingCode,
-                                r.event?.name || '-',
-                                `'${m.nik}`,
                                 `(Keluarga) ${m.nama}`,
-                                r.phone,
+                                `'${m.nik}`,
+                                m.jenisKelamin || '-',
+                                `${m.tempat_lahir || ''}${m.tempat_lahir && m.tanggal_lahir ? ', ' : ''}${m.tanggal_lahir ? new Date(m.tanggal_lahir).toLocaleDateString('id-ID') : ''}`,
+                                `'${r.phone || '-'}`, // Family members use main registrant's phone
                                 r.asal || 'Palu',
                                 r.tujuan,
                                 r.bus?.name || '-',
-                                r.bus?.nopol || '-',
+                                '-', // Family members don't have individual seat numbers in this context
                                 r.status,
                                 new Date(r.createdAt).toLocaleDateString('id-ID'),
                             ]);
@@ -234,7 +239,7 @@ export default function PemudikTable({ initialData, currentPage, totalPages, tot
             const res = await getRegistrants(1, -1, search, status, tujuan, true, true, eventId);
 
             if (res.registrants && res.registrants.length > 0) {
-                const doc = new jsPDF('l', 'mm', 'a4');
+                const doc = new jsPDF({ orientation: 'landscape' });
 
                 // Header
                 doc.setFillColor(15, 23, 42);
@@ -274,6 +279,7 @@ export default function PemudikTable({ initialData, currentPage, totalPages, tot
                         r.event?.name || '-',
                         r.nik || '-',
                         r.nama || '-',
+                        `${r.tempat_lahir || ''}${r.tempat_lahir && r.tanggal_lahir ? ', ' : ''}${r.tanggal_lahir ? new Date(r.tanggal_lahir).toLocaleDateString('id-ID') : ''}`,
                         r.phone || '-',
                         r.tujuan || '-',
                         r.bus?.name || 'Belum ditentukan',
@@ -289,6 +295,7 @@ export default function PemudikTable({ initialData, currentPage, totalPages, tot
                                 r.event?.name || '-',
                                 m.nik || '-',
                                 `${m.nama}`, // Indented name with simple dash for PDF compatibility
+                                '', // TTL blank for family members
                                 r.phone || '-',
                                 r.tujuan || '-',
                                 r.bus?.name || 'Belum ditentukan',
@@ -300,7 +307,7 @@ export default function PemudikTable({ initialData, currentPage, totalPages, tot
 
                 autoTable(doc, {
                     startY: 56,
-                    head: [['No', 'Kode Booking', 'Event', 'NIK', 'Nama', 'No HP', 'Tujuan', 'Armada', 'Status']],
+                    head: [['No', 'Kode Booking', 'Event', 'NIK', 'Nama', 'TTL', 'No HP', 'Tujuan', 'Armada', 'Status']],
                     body: tableBody,
                     theme: 'grid',
                     headStyles: {
@@ -314,14 +321,15 @@ export default function PemudikTable({ initialData, currentPage, totalPages, tot
                     alternateRowStyles: { fillColor: [248, 250, 252] },
                     columnStyles: {
                         0: { cellWidth: 10, halign: 'center' },
-                        1: { cellWidth: 28, fontStyle: 'bold' },
-                        2: { cellWidth: 35 },
-                        3: { cellWidth: 35 },
-                        4: { cellWidth: 45 },
-                        5: { cellWidth: 25 },
-                        6: { cellWidth: 40 },
-                        7: { cellWidth: 40 },
-                        8: { cellWidth: 22, halign: 'center' },
+                        1: { cellWidth: 25, fontStyle: 'bold' },
+                        2: { cellWidth: 30 },
+                        3: { cellWidth: 30 },
+                        4: { cellWidth: 40 },
+                        5: { cellWidth: 35 },
+                        6: { cellWidth: 25 },
+                        7: { cellWidth: 35 },
+                        8: { cellWidth: 30 },
+                        9: { cellWidth: 20, halign: 'center' },
                     },
                     didDrawPage: (data: any) => {
                         // Footer
@@ -370,6 +378,20 @@ export default function PemudikTable({ initialData, currentPage, totalPages, tot
             else alert(res.error);
         } finally {
             setShowDeleteAllConfirm(false);
+            setLoading(false);
+        }
+    };
+
+    const handleRevokeVerification = async () => {
+        if (!cancelVerificationId) return;
+        setLoading(true);
+        try {
+            const { revokeVerification } = await import('@/actions/verification');
+            const res = await revokeVerification(cancelVerificationId);
+            if (res.success) handleRefresh();
+            else alert(res.error);
+        } finally {
+            setCancelVerificationId(null);
             setLoading(false);
         }
     };
@@ -655,10 +677,12 @@ export default function PemudikTable({ initialData, currentPage, totalPages, tot
                             <th className="px-5 py-3.5 text-center text-[10px] font-black text-slate-400 uppercase tracking-widest w-12">No.</th>
                             <th className="px-5 py-3.5 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest w-28">Booking</th>
                             <th className="px-5 py-3.5 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest">Pemudik</th>
-                            <th className="px-5 py-3.5 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest w-36">Tujuan</th>
-                            <th className="px-5 py-3.5 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest w-36">Armada</th>
-                            <th className="px-5 py-3.5 text-center text-[10px] font-black text-slate-400 uppercase tracking-widest w-20">Kursi</th>
-                            <th className="px-5 py-3.5 text-center text-[10px] font-black text-slate-400 uppercase tracking-widest w-28">Status</th>
+                            <th className="px-5 py-3.5 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest w-32">TTL</th>
+                            <th className="px-5 py-3.5 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest w-28">Kontak</th>
+                            <th className="px-5 py-3.5 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest w-40">Rute (Asal → Tujuan)</th>
+                            <th className="px-5 py-3.5 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest w-32">Armada</th>
+                            <th className="px-5 py-3.5 text-center text-[10px] font-black text-slate-400 uppercase tracking-widest w-16">Kursi</th>
+                            <th className="px-5 py-3.5 text-center text-[10px] font-black text-slate-400 uppercase tracking-widest w-24">Status</th>
                             <th className="px-5 py-3.5 text-center text-[10px] font-black text-slate-400 uppercase tracking-widest w-24">Aksi</th>
                         </tr>
                     </thead>
@@ -723,19 +747,54 @@ export default function PemudikTable({ initialData, currentPage, totalPages, tot
                                             <div className="min-w-0">
                                                 <p className="font-bold text-slate-900 text-[13px] group-hover:text-blue-700 transition-colors uppercase tracking-tight truncate">{row.nama}</p>
                                                 <p className="text-[10px] text-slate-400 font-bold tracking-widest mt-0.5 font-mono">NIK: {row.nik}</p>
-                                                {row.phone && <p className="text-[10px] text-slate-400 mt-0.5">{row.phone}</p>}
                                             </div>
                                         </div>
                                     </td>
 
-                                    {/* Tujuan */}
+                                    {/* TTL */}
+                                    <td className="px-5 py-4">
+                                        <div>
+                                            <p className="text-[11px] font-bold text-slate-700">{row.tempat_lahir || '-'}</p>
+                                            <p className="text-[10px] text-slate-400 font-mono mt-0.5">
+                                                {row.tanggal_lahir ? new Date(row.tanggal_lahir).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '-'}
+                                            </p>
+                                        </div>
+                                    </td>
+
+                                    {/* Kontak */}
+                                    <td className="px-5 py-4">
+                                        {row.phone ? (
+                                            <div className="flex flex-col items-start gap-1">
+                                                <div className="flex items-center gap-1.5 text-slate-600">
+                                                    <Phone size={12} className="shrink-0 text-slate-400" />
+                                                    <span className="text-[11px] font-bold font-mono">{row.phone}</span>
+                                                </div>
+                                                <a
+                                                    href={`https://wa.me/${row.phone.replace(/^0/, '62').replace(/\D/g, '')}`}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="inline-flex items-center gap-1.5 px-2 py-1 bg-green-50 text-green-600 border border-green-200 rounded-lg hover:bg-green-100 transition-colors group/wa"
+                                                >
+                                                    <MessageCircle size={10} className="fill-green-600" />
+                                                    <span className="text-[9px] font-black uppercase tracking-wider">Chat WA</span>
+                                                </a>
+                                            </div>
+                                        ) : (
+                                            <span className="text-[10px] text-slate-400 italic">(-)</span>
+                                        )}
+                                    </td>
+
+                                    {/* Tujuan -> Rute */}
                                     <td className="px-5 py-4">
                                         <div>
                                             <div className="flex items-center gap-1.5 text-slate-700">
                                                 <MapPin size={12} className="text-red-500 shrink-0" />
-                                                <span className="text-xs font-black leading-tight">{row.tujuan}</span>
+                                                <span className="text-xs font-black leading-tight">
+                                                    {row.asal || '(-)'} <span className="text-slate-400 mx-1">→</span> {row.tujuan}
+                                                </span>
                                             </div>
-                                            {row.asal && <p className="text-[10px] text-slate-400 mt-1">dari {row.asal}</p>}
+                                            {/* Legacy display just in case */}
+                                            {/* {row.asal && <p className="text-[10px] text-slate-400 mt-1">dari {row.asal}</p>} */}
                                         </div>
                                     </td>
 
@@ -784,16 +843,7 @@ export default function PemudikTable({ initialData, currentPage, totalPages, tot
                                             </button>
                                             {(row.status === 'Approved' || row.status === 'Disetujui - Menunggu Armada') && (
                                                 <button
-                                                    onClick={async () => {
-                                                        if (confirm('Batalkan verifikasi? Status akan kembali ke Pending.')) {
-                                                            setLoading(true);
-                                                            const { revokeVerification } = await import('@/actions/verification');
-                                                            const res = await revokeVerification(row.id);
-                                                            if (res.success) handleRefresh();
-                                                            else alert(res.error);
-                                                            setLoading(false);
-                                                        }
-                                                    }}
+                                                    onClick={() => setCancelVerificationId(row.id)}
                                                     className="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-all"
                                                     title="Batalkan Verifikasi"
                                                 >
@@ -961,6 +1011,15 @@ export default function PemudikTable({ initialData, currentPage, totalPages, tot
                     onConfirm={handleDeleteAll}
                     title="Hapus SEMUA Data Pemudik"
                     description="Tindakan ini akan menghapus SELURUH data pendaftar, anggota keluarga, dan alokasi bus secara permanen. Tindakan ini tidak dapat dibatalkan!"
+                />
+                <ConfirmationModal
+                    isOpen={!!cancelVerificationId}
+                    onClose={() => setCancelVerificationId(null)}
+                    onConfirm={handleRevokeVerification}
+                    title="Batalkan Verifikasi?"
+                    description="Status pendaftar akan kembali menjadi 'Pending'. Slot kursi yang digunakan akan dibebaskan kembali."
+                    confirmLabel="Ya, Batalkan"
+                    variant="warning"
                 />
             </AnimatePresence>
         </div>

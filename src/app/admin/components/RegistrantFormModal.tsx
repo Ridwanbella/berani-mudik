@@ -264,6 +264,32 @@ export default function RegistrantFormModal({ registrant, onClose, onSuccess }: 
                                     </div>
                                 </div>
 
+                                {/* Asal */}
+                                <div className="space-y-2">
+                                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Asal Mudik</label>
+                                    <div className="relative group">
+                                        <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-300 group-focus-within:text-blue-500 transition-colors" size={18} />
+                                        <select
+                                            name="asal"
+                                            required
+                                            defaultValue={mainData.asal}
+                                            className="w-full pl-12 pr-10 py-3.5 bg-slate-50 border border-slate-200 rounded-2xl font-bold text-sm text-slate-900 focus:bg-white focus:border-blue-500 outline-none transition-all appearance-none cursor-pointer"
+                                        >
+                                            <option value="" disabled>Pilih Asal Mudik</option>
+                                            {/* Common Origins */}
+                                            <option value="Kota Palu">Kota Palu</option>
+                                            <option value="Kabupaten Donggala">Kabupaten Donggala</option>
+                                            <option value="Surabaya">Surabaya</option>
+                                            <option value="Balikpapan">Balikpapan</option>
+                                            <option value="Makassar">Makassar</option>
+                                            <option value="Bitung">Bitung</option>
+                                            <option value="Bau-Bau">Bau-Bau</option>
+                                            <option disabled>--- Tujuan Lainnya ---</option>
+                                            {DESTINATIONS.map(d => <option key={d} value={d}>{d}</option>)}
+                                        </select>
+                                    </div>
+                                </div>
+
                                 {/* Tujuan */}
                                 <div className="space-y-2">
                                     <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Tujuan Mudik</label>

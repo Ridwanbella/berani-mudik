@@ -35,13 +35,6 @@ const SIDEBAR_CONFIG = [
             { label: 'Pemudik', href: '/admin/data-pemudik', icon: Users },
             { label: 'Verifikasi', href: '/admin/verifikasi', icon: CheckCircle2 },
         ]
-    },
-    {
-        title: 'Sistem',
-        items: [
-            { label: 'Notifikasi', href: '/admin/notifikasi', icon: Bell },
-            { label: 'Pengaturan', href: '/admin/pengaturan', icon: Settings },
-        ]
     }
 ];
 

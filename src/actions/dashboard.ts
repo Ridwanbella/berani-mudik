@@ -177,15 +177,14 @@ export async function getRegistrants(
         ]);
 
         // Always include passenger count and group members for better data integrity
+        // 1. Calculate Passenger Counts & Group Members
         const registrantsWithDetails = await Promise.all(registrants.map(async (reg) => {
-            // Find all people with same booking code
             const group = await prisma.registrant.findMany({
                 where: { bookingCode: reg.bookingCode || 'UNKNOWN' },
                 orderBy: { createdAt: 'asc' }
             });
 
-            // Main is usually the first one or the one where parentId is null
-            // For now, since we are iterating over mainOnly=true results, reg IS the main one.
+            // For now, since we are usually iterating over mainOnly=true results, reg IS the main one.
             const groupMembers = group.filter(m => m.id !== reg.id);
 
             return {
@@ -195,16 +194,9 @@ export async function getRegistrants(
             };
         }));
 
-        return {
-            registrants: registrantsWithDetails,
-            total,
-            totalPages: limit === -1 ? 1 : Math.ceil(total / limit),
-            currentPage: page
-        };
-
-
+        // 2. Generate Signed URLs for KTP
         const pathsToSign: { index: number; path: string }[] = [];
-        registrants.forEach((reg, index) => {
+        registrantsWithDetails.forEach((reg, index) => {
             if (reg.ktpUrl && !reg.ktpUrl.startsWith('http')) {
                 pathsToSign.push({ index, path: reg.ktpUrl });
             }
@@ -227,23 +219,18 @@ export async function getRegistrants(
             }
         }
 
-        const registrantsWithUrls = await Promise.all(registrants.map(async (reg, index) => {
-            const count = await prisma.registrant.count({
-                where: {
-                    OR: [
-                        { id: reg.id },
-                        { parentId: reg.id }
-                    ]
-                }
-            });
-            return {
-                ...reg,
-                ktpUrl: signedUrlsMap.get(index) || reg.ktpUrl,
-                passengerCount: count || 1
-            };
+        // 3. Merge Signed URLs
+        const finalRegistrants = registrantsWithDetails.map((reg, index) => ({
+            ...reg,
+            ktpUrl: signedUrlsMap.get(index) || reg.ktpUrl
         }));
 
-        return { registrants: registrantsWithUrls, total, totalPages: Math.ceil(total / limit), currentPage: page };
+        return {
+            registrants: finalRegistrants,
+            total,
+            totalPages: limit === -1 ? 1 : Math.ceil(total / limit),
+            currentPage: page
+        };
     } catch (error) {
         console.error("Get Registrants Error:", error);
         return { registrants: [], total: 0, totalPages: 0, currentPage: 1 };
@@ -348,16 +335,41 @@ export async function deleteRegistrant(id: string) {
         }
 
         const primaryId = registrant.parentId || registrant.id;
+        const bookingCode = registrant.bookingCode;
 
-        // Delete the main registrant and all family members
-        await prisma.registrant.deleteMany({
+        // Find all IDs to delete (Main + Family)
+        const familyMembers = await prisma.registrant.findMany({
             where: {
                 OR: [
                     { id: primaryId },
                     { parentId: primaryId },
-                    { bookingCode: registrant.bookingCode }
+                    { bookingCode: bookingCode }
                 ]
-            }
+            },
+            select: { id: true }
+        });
+
+        const idsToDelete = familyMembers.map(m => m.id);
+
+        if (idsToDelete.length === 0) {
+            return { success: true }; // Already gone?
+        }
+
+        await prisma.$transaction(async (tx) => {
+            // 1. Delete Related BookingSegments
+            await tx.bookingSegment.deleteMany({
+                where: { registrantId: { in: idsToDelete } }
+            });
+
+            // 2. Delete Related WaitingList entries
+            await tx.waitingList.deleteMany({
+                where: { registrantId: { in: idsToDelete } }
+            });
+
+            // 3. Delete Registrants
+            await tx.registrant.deleteMany({
+                where: { id: { in: idsToDelete } }
+            });
         });
 
         revalidatePath('/admin');
@@ -367,7 +379,7 @@ export async function deleteRegistrant(id: string) {
         return { success: true };
     } catch (error: any) {
         console.error("Delete Error:", error);
-        return { success: false, error: 'Gagal menghapus data. Silakan coba lagi.' };
+        return { success: false, error: 'Gagal menghapus data. Kemungkinan ada data terkait (Tiket/Segment) yang menahan.' };
     }
 }
 
@@ -429,6 +441,7 @@ export async function createRegistrantAdmin(formData: FormData) {
                     nik,
                     phone,
                     tujuan,
+                    asal: formData.get('asal') as string, // Added asal
                     alamat_saat_ini: alamat_saat_ini,
                     hubungan: 'Kepala Keluarga',
                     // @ts-ignore
@@ -517,6 +530,7 @@ export async function updateRegistrantAdmin(id: string, formData: FormData) {
                     nik,
                     phone,
                     tujuan,
+                    asal: formData.get('asal') as string, // Added asal
                     status,
                     alamat_saat_ini,
                     hubungan: hubungan || 'Kepala Keluarga',
@@ -579,6 +593,17 @@ export async function updateRegistrantAdmin(id: string, formData: FormData) {
                 });
             }
         });
+
+        // 4. Auto-Assign Bus if Approved (Post-Transaction)
+        if (status === 'Approved') {
+            const allMembers = await prisma.registrant.findMany({
+                where: { bookingCode: mainRegistrant.bookingCode }
+            });
+
+            for (const member of allMembers) {
+                await assignBusToRegistrant(member.id, member.tujuan);
+            }
+        }
 
         revalidatePath('/admin');
         return { success: true, message: 'Data pemudik dan keluarga berhasil diperbarui.' };

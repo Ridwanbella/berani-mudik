@@ -77,55 +77,183 @@ export async function deleteBus(id: number) {
 }
 
 export async function assignBusToRegistrant(registrantId: string, destinationName: string) {
+    console.log(`[ASSIGN] Starting assignment for Registrant: ${registrantId}, Dest: ${destinationName}`);
     try {
         const registrant = await prisma.registrant.findUnique({ where: { id: registrantId } });
-        if (!registrant) return null;
+        if (!registrant) {
+            console.error(`[ASSIGN] Registrant not found: ${registrantId}`);
+            return null;
+        }
 
-        const dest = await prisma.destination.findFirst({ where: { name: destinationName } });
-        if (!dest) return null;
-
-        // Get all buses for this destination with current counts
-        const buses = await prisma.bus.findMany({
-            where: { destinationId: dest.id },
-            include: { _count: { select: { registrants: true } } }
-        });
-
-        // Smart Assignment Logic
-        let targetBusId: number | null = null;
-
-        // 1. Check Group Preference (Same Booking Code)
-        if (registrant.bookingCode) {
-            const groupMembersWithBus = await prisma.registrant.findFirst({
+        // 1. Resolve Destination (Fuzzy Match)
+        let dest = await prisma.destination.findFirst({ where: { name: destinationName } });
+        if (!dest) {
+            // Try stripping "Kabupaten " or "Kota "
+            const cleanName = destinationName.replace(/^(Kabupaten |Kota )/, '');
+            console.log(`[ASSIGN] Exact match failed. Trying fuzzy match for destination: ${cleanName}`);
+            dest = await prisma.destination.findFirst({
                 where: {
-                    bookingCode: registrant.bookingCode,
-                    id: { not: registrantId },
-                    busId: { not: null }
+                    name: {
+                        contains: cleanName,
+                        mode: 'insensitive'
+                    }
+                }
+            });
+        }
+
+        if (!dest) {
+            console.error(`[ASSIGN] Destination not found: ${destinationName}`);
+            return null;
+        }
+        console.log(`[ASSIGN] Resolved Destination: ${dest.name} (ID: ${dest.id})`);
+
+        let targetBusId: number | null = null;
+        let requiresSeatNumber = true; // Ships might not need seat numbers? Assuming true for now.
+
+        // 2. Check for Route-based Assignment (Priority)
+        // Only if registrant has an 'asal' (Origin)
+        if (registrant.asal) {
+            console.log(`[ASSIGN] Registrant has Asal: ${registrant.asal}. Checking Routes...`);
+
+            // Resolve Origin ID from string
+            // Try exact match first, then fuzzy
+            let origin = await prisma.destination.findFirst({ where: { name: registrant.asal } });
+            if (!origin) {
+                const cleanAsal = registrant.asal.replace(/^(Kabupaten |Kota )/, '');
+                console.log(`[ASSIGN] Exact match failed. Trying fuzzy match for origin: ${cleanAsal}`);
+                origin = await prisma.destination.findFirst({
+                    where: { name: { contains: cleanAsal, mode: 'insensitive' } }
+                });
+            }
+
+            if (origin) {
+                console.log(`[ASSIGN] Resolved Origin: ${origin.name} (ID: ${origin.id})`);
+
+                // Find active route
+                const route = await prisma.route.findFirst({
+                    where: {
+                        originId: origin.id,
+                        destinationId: dest.id,
+                        isActive: true
+                    },
+                    include: { bus: true }
+                });
+
+                if (route && route.busId) {
+                    console.log(`[ASSIGN] Found Route: ${route.id} with Bus: ${route.bus?.name}`);
+
+                    // Check capacity (using route capacity or bus capacity)
+                    // For now, let's check route capacity
+                    if (route.capacityUsed < route.capacityTotal) {
+                        targetBusId = route.busId;
+
+                        // Increment route capacity
+                        await prisma.route.update({
+                            where: { id: route.id },
+                            data: { capacityUsed: { increment: 1 } }
+                        });
+                        console.log(`[ASSIGN] Assigned via Route!`);
+                    } else {
+                        console.warn(`[ASSIGN] Route found but full (Used: ${route.capacityUsed}, Total: ${route.capacityTotal})`);
+                    }
+                } else {
+                    console.log(`[ASSIGN] No active route found for ${origin.name} -> ${dest.name}`);
+                }
+            } else {
+                console.warn(`[ASSIGN] Could not resolve Origin database ID for: ${registrant.asal}`);
+            }
+        }
+
+        // 3. Fallback: Direct Bus Assignment (Legacy/Local)
+        if (!targetBusId) {
+            console.log(`[ASSIGN] Attempting direct bus assignment (Legacy)...`);
+
+            // Get all buses for this destination
+            const buses = await prisma.bus.findMany({
+                where: { destinationId: dest.id },
+                include: { _count: { select: { registrants: { where: { status: 'Approved' } } } } }
+            });
+
+            console.log(`[ASSIGN] Found ${buses.length} buses for destination ID ${dest.id}`);
+
+            // Smart Assignment Logic
+            // 3.1 Group Preference
+            if (registrant.bookingCode) {
+                const groupMembersWithBus = await prisma.registrant.findFirst({
+                    where: {
+                        bookingCode: registrant.bookingCode,
+                        id: { not: registrantId },
+                        busId: { not: null }
+                    }
+                });
+
+                if (groupMembersWithBus && groupMembersWithBus.busId) {
+                    const preferredBus = buses.find(b => b.id === groupMembersWithBus.busId);
+                    if (preferredBus && preferredBus._count.registrants < preferredBus.seats) {
+                        targetBusId = preferredBus.id;
+                    }
+                }
+            }
+
+            // 3.2 Most Available Seats
+            if (!targetBusId) {
+                const availableBuses = buses
+                    .map(b => ({ ...b, available: b.seats - b._count.registrants }))
+                    .filter(b => b.available > 0)
+                    .sort((a, b) => b.available - a.available);
+
+                if (availableBuses.length > 0) {
+                    targetBusId = availableBuses[0].id;
+                }
+            }
+        }
+
+        // 4. Final Updates
+        if (targetBusId) {
+            const selectedBus = await prisma.bus.findUnique({ where: { id: targetBusId } });
+            if (!selectedBus) return null;
+
+            console.log(`[ASSIGN] Assigning Bus ID: ${targetBusId} (${selectedBus.name})`);
+
+            // Generate Ticket Code & Seat Number
+            const currentBusRegistrants = await prisma.registrant.findMany({
+                where: { busId: targetBusId, status: 'Approved' },
+                select: { seatNumber: true }
+            });
+
+            const usedSeatNumbers = currentBusRegistrants
+                .map(r => parseInt(r.seatNumber || '0'))
+                .filter(n => n > 0);
+
+            const nextSeat = usedSeatNumbers.length > 0 ? Math.max(...usedSeatNumbers) + 1 : 1;
+            const ticketCode = `TKT-${selectedBus.nopol.replace(/\s/g, '')}-${registrant.bookingCode}-${nextSeat}`;
+
+            // Update Registrant
+            await prisma.registrant.update({
+                where: { id: registrantId },
+                data: {
+                    busId: targetBusId,
+                    seatNumber: nextSeat.toString(),
+                    ticketCode: ticketCode,
+                    status: 'Approved'
                 }
             });
 
-            if (groupMembersWithBus && groupMembersWithBus.busId) {
-                const preferredBus = buses.find(b => b.id === groupMembersWithBus.busId);
-                // Check if preferred bus has seats
-                if (preferredBus && preferredBus._count.registrants < preferredBus.seats) {
-                    targetBusId = preferredBus.id;
-                }
+            // Update Bus Status if Full (Legacy Check)
+            const updatedCount = selectedBus._count.registrants + 1;
+            if (selectedBus.seats > 0 && updatedCount >= selectedBus.seats) {
+                await prisma.bus.update({
+                    where: { id: targetBusId },
+                    data: { status: 'Penuh' }
+                });
             }
+
+            return targetBusId;
+        } else {
+            console.log(`[ASSIGN] Failed to assign. No suitable bus or route found.`);
         }
 
-        // 2. Fallback: Find bus with MOST available seats (to accommodate potential group members)
-        if (!targetBusId) {
-            // Calculate availability
-            const availableBuses = buses
-                .map(b => ({ ...b, available: b.seats - b._count.registrants }))
-                .filter(b => b.available > 0)
-                .sort((a, b) => b.available - a.available); // Descending availability
-
-            if (availableBuses.length > 0) {
-                targetBusId = availableBuses[0].id;
-            }
-        }
-
-        return targetBusId;
+        return null;
 
     } catch (error) {
         console.error("Auto Assign Error:", error);

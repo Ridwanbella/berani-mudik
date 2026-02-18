@@ -202,9 +202,12 @@ export async function deleteBus(id: number) {
 
 
 // --- Route Actions ---
-export async function getRoutes(eventId?: number) {
+export async function getRoutes(eventId?: number, onlyActive: boolean = false) {
     try {
-        const whereClause = eventId ? { eventId } : {};
+        const whereClause = {
+            ...(eventId ? { eventId } : {}),
+            ...(onlyActive ? { isActive: true } : {})
+        };
         const routes = await prisma.route.findMany({
             where: whereClause,
             include: {
@@ -349,6 +352,19 @@ export async function deleteRoute(id: number) {
         return { success: true };
     } catch (e) {
         return { success: false, message: "Gagal hapus rute." };
+    }
+}
+
+export async function toggleRouteStatus(id: number, isActive: boolean) {
+    try {
+        await prisma.route.update({
+            where: { id },
+            data: { isActive }
+        });
+        revalidatePath('/admin');
+        return { success: true };
+    } catch (error) {
+        return { success: false, message: "Gagal update status rute" };
     }
 }
 

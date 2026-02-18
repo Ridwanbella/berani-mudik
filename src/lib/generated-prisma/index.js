@@ -299,7 +299,7 @@ const config = {
       "value": "prisma-client-js"
     },
     "output": {
-      "value": "D:\\projects\\berani-mudik\\src\\lib\\generated-prisma",
+      "value": "E:\\COURSE\\CODING\\NEXTJS\\berani-mudik\\src\\lib\\generated-prisma",
       "fromEnvVar": null
     },
     "config": {
@@ -313,7 +313,7 @@ const config = {
       }
     ],
     "previewFeatures": [],
-    "sourceFilePath": "D:\\projects\\berani-mudik\\prisma\\schema.prisma",
+    "sourceFilePath": "E:\\COURSE\\CODING\\NEXTJS\\berani-mudik\\prisma\\schema.prisma",
     "isCustomOutput": true
   },
   "relativeEnvPaths": {
@@ -327,7 +327,6 @@ const config = {
     "db"
   ],
   "activeProvider": "postgresql",
-  "postinstall": false,
   "inlineDatasources": {
     "db": {
       "url": {
