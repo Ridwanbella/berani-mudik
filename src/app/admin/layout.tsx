@@ -6,6 +6,7 @@ import AdminHeader from './components/AdminHeader';
 import { usePathname, useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import Loading from './loading';
+import { checkAuth, logoutAdmin } from '@/actions/auth';
 
 // 🌐 Global Loading Context for Database Sync
 const LoadingContext = createContext({
@@ -23,19 +24,31 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
     const isLoginPage = pathname === '/admin/login';
 
+    // 🛡️ Auth Guard
+    useEffect(() => {
+        const verifyAuth = async () => {
+            if (!isLoginPage) {
+                const isAuth = await checkAuth();
+                if (!isAuth) {
+                    router.push('/admin/login');
+                }
+            }
+        };
+        verifyAuth();
+    }, [pathname, isLoginPage, router]);
+
     // 🔄 Auto-trigger on navigation
     useEffect(() => {
         if (!isLoginPage) {
             setIsTransitioning(true);
-            // Hide transition overlay after a short pulse, 
-            // but the page can still keep the loader up via isDataLoading
             const timer = setTimeout(() => setIsTransitioning(false), 800);
             return () => clearTimeout(timer);
         }
     }, [pathname, isLoginPage]);
 
-    const handleLogout = () => {
-        router.push('/');
+    const handleLogout = async () => {
+        await logoutAdmin();
+        router.push('/admin/login');
     };
 
     const getPageTitle = () => {

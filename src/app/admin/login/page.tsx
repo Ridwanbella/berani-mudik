@@ -1,22 +1,40 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { Bus, Lock, User, Eye, EyeOff } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { Bus, Lock, User, Eye, EyeOff, AlertCircle } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { loginAdmin, checkAuth } from '@/actions/auth';
 
 export default function AdminLogin() {
     const router = useRouter();
     const [showPassword, setShowPassword] = useState(false);
     const [loading, setLoading] = useState(false);
+    const [error, setError] = useState<string | null>(null);
 
-    const handleLogin = (e: React.FormEvent) => {
+    // Redirect if already logged in
+    useEffect(() => {
+        const verify = async () => {
+            const isAuth = await checkAuth();
+            if (isAuth) router.push('/admin/dashboard');
+        };
+        verify();
+    }, [router]);
+
+    const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         setLoading(true);
-        // Mock login
-        setTimeout(() => {
+        setError(null);
+
+        const formData = new FormData(e.currentTarget);
+        const result = await loginAdmin(formData);
+
+        if (result.success) {
             router.push('/admin/dashboard');
-        }, 1500);
+        } else {
+            setError(result.error || 'Terjadi kesalahan');
+            setLoading(false);
+        }
     };
 
     return (
@@ -42,11 +60,25 @@ export default function AdminLogin() {
 
                 {/* 📝 FORM SECTION */}
                 <form onSubmit={handleLogin} className="p-8 pt-10 space-y-5">
+                    <AnimatePresence>
+                        {error && (
+                            <motion.div
+                                initial={{ opacity: 0, y: -10 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                exit={{ opacity: 0, y: -10 }}
+                                className="bg-red-50 border border-red-100 text-red-600 p-3 rounded-xl flex items-center gap-2 text-xs font-bold"
+                            >
+                                <AlertCircle size={14} /> {error}
+                            </motion.div>
+                        )}
+                    </AnimatePresence>
+
                     <div className="space-y-1.5">
                         <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">Username</label>
                         <div className="relative group">
                             <User className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-blue-600 transition-colors w-4 h-4" />
                             <input
+                                name="username"
                                 type="text"
                                 className="w-full pl-10 pr-4 py-3.5 rounded-xl bg-slate-50 border border-slate-100 focus:outline-none focus:ring-4 focus:ring-blue-500/5 focus:border-blue-500 focus:bg-white transition-all text-sm font-medium text-slate-900 placeholder:text-slate-400"
                                 placeholder="Masukkan username"
@@ -60,6 +92,7 @@ export default function AdminLogin() {
                         <div className="relative group">
                             <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-blue-600 transition-colors w-4 h-4" />
                             <input
+                                name="password"
                                 type={showPassword ? 'text' : 'password'}
                                 className="w-full pl-10 pr-10 py-3.5 rounded-xl bg-slate-50 border border-slate-100 focus:outline-none focus:ring-4 focus:ring-blue-500/5 focus:border-blue-500 focus:bg-white transition-all text-sm font-medium text-slate-900 placeholder:text-slate-400"
                                 placeholder="Masukkan password"
