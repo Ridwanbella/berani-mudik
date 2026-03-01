@@ -163,7 +163,7 @@ export async function getRegistrants(
         const fetchArgs: any = {
             where: whereCondition,
             orderBy: { createdAt: 'desc' },
-            include: { bus: true, event: { select: { id: true, name: true } } }
+            include: { bus: { include: { Armada: true } }, armada: true, event: { select: { id: true, name: true, departureDate: true } } }
         };
 
         if (limit !== -1) {
@@ -194,24 +194,49 @@ export async function getRegistrants(
             };
         }));
 
-        // 2. Generate Signed URLs for KTP
-        const pathsToSign: { index: number; path: string }[] = [];
+        // 2. Generate Signed URLs for KTP, KK, and family KTPs
+        const pathsToSign: { index: number; type: 'ktp' | 'kk' | 'familyKtp'; path: string; famIndex?: number }[] = [];
+
         registrantsWithDetails.forEach((reg, index) => {
             if (reg.ktpUrl && !reg.ktpUrl.startsWith('http')) {
-                pathsToSign.push({ index, path: reg.ktpUrl });
+                pathsToSign.push({ index, type: 'ktp', path: reg.ktpUrl });
+            }
+            if (reg.kkUrl && !reg.kkUrl.startsWith('http')) {
+                pathsToSign.push({ index, type: 'kk', path: reg.kkUrl });
+            }
+            if (reg.groupMembers && reg.groupMembers.length > 0) {
+                reg.groupMembers.forEach((fam, famIndex) => {
+                    if (fam.ktpUrl && !fam.ktpUrl.startsWith('http')) {
+                        pathsToSign.push({ index, type: 'familyKtp', path: fam.ktpUrl, famIndex });
+                    }
+                });
             }
         });
 
-        let signedUrlsMap = new Map<number, string>();
+        let signedKtpMap = new Map<number, string>();
+        let signedKkMap = new Map<number, string>();
+        let signedFamilyKtpMap = new Map<string, string>(); // key: `${index}-${famIndex}`
+
         if (pathsToSign.length > 0) {
             try {
+                // Supabase createSignedUrls has a limit of 100 paths per call usually, so we split it if too large
+                // Assuming it's < 100 for a pagination of 10-20 items
                 const { data } = await supabaseAdmin.storage
                     .from('documents')
                     .createSignedUrls(pathsToSign.map(p => p.path), 3600);
 
                 if (data) {
                     data.forEach((item, i) => {
-                        if (item.signedUrl) signedUrlsMap.set(pathsToSign[i].index, item.signedUrl);
+                        if (item.signedUrl) {
+                            const pInfo = pathsToSign[i];
+                            if (pInfo.type === 'ktp') {
+                                signedKtpMap.set(pInfo.index, item.signedUrl);
+                            } else if (pInfo.type === 'kk') {
+                                signedKkMap.set(pInfo.index, item.signedUrl);
+                            } else if (pInfo.type === 'familyKtp' && pInfo.famIndex !== undefined) {
+                                signedFamilyKtpMap.set(`${pInfo.index}-${pInfo.famIndex}`, item.signedUrl);
+                            }
+                        }
                     });
                 }
             } catch (e) {
@@ -220,10 +245,19 @@ export async function getRegistrants(
         }
 
         // 3. Merge Signed URLs
-        const finalRegistrants = registrantsWithDetails.map((reg, index) => ({
-            ...reg,
-            ktpUrl: signedUrlsMap.get(index) || reg.ktpUrl
-        }));
+        const finalRegistrants = registrantsWithDetails.map((reg, index) => {
+            const mappedGroupMembers = reg.groupMembers.map((fam, famIndex) => ({
+                ...fam,
+                ktpUrl: signedFamilyKtpMap.get(`${index}-${famIndex}`) || fam.ktpUrl
+            }));
+
+            return {
+                ...reg,
+                ktpUrl: signedKtpMap.get(index) || reg.ktpUrl,
+                kkUrl: signedKkMap.get(index) || reg.kkUrl,
+                groupMembers: mappedGroupMembers
+            };
+        });
 
         return {
             registrants: finalRegistrants,
@@ -241,7 +275,7 @@ export async function getRegistrantDetail(id: string) {
     try {
         const main = await prisma.registrant.findUnique({
             where: { id },
-            include: { bus: true, armada: true }
+            include: { bus: true, armada: true, event: { select: { departureDate: true } } }
         });
 
         if (!main) return null;
@@ -431,6 +465,27 @@ export async function createRegistrantAdmin(formData: FormData) {
         const event = await prisma.event.findFirst({ where: { isActive: true } });
         const eventId = event?.id || 1;
 
+        // Handle File Uploads (Main)
+        const ktpFile = formData.get('ktpFile') as File | null;
+        let ktpUrl = undefined;
+        if (ktpFile && ktpFile.size > 0) {
+            const fileExt = ktpFile.type === 'application/pdf' ? 'pdf' : (ktpFile.type.split('/')[1] === 'jpeg' ? 'jpg' : ktpFile.type.split('/')[1]);
+            const fileName = `ktp_${nik}_${eventId}_${Math.random().toString(36).substring(7)}.${fileExt}`;
+            const { error: uploadError } = await supabaseAdmin.storage.from('documents').upload(`ktp/${fileName}`, ktpFile, { contentType: ktpFile.type, upsert: false });
+            if (!uploadError) ktpUrl = `ktp/${fileName}`;
+            else console.error("KTP Upload Error", uploadError);
+        }
+
+        const kkFile = formData.get('kkFile') as File | null;
+        let kkUrl = undefined;
+        if (kkFile && kkFile.size > 0) {
+            const fileExt = kkFile.type === 'application/pdf' ? 'pdf' : (kkFile.type.split('/')[1] === 'jpeg' ? 'jpg' : kkFile.type.split('/')[1]);
+            const fileName = `kk_${nik}_${eventId}_${Math.random().toString(36).substring(7)}.${fileExt}`;
+            const { error: uploadError } = await supabaseAdmin.storage.from('documents').upload(`kk/${fileName}`, kkFile, { contentType: kkFile.type, upsert: false });
+            if (!uploadError) kkUrl = `kk/${fileName}`;
+            else console.error("KK Upload Error", uploadError);
+        }
+
         let primaryRegistrantId = '';
 
         await prisma.$transaction(async (tx) => {
@@ -451,29 +506,41 @@ export async function createRegistrantAdmin(formData: FormData) {
                     status: 'Pending',
                     eventId: eventId,
                     bookingCode: bookingCode,
-                    parentId: null
+                    parentId: null,
+                    ...(ktpUrl ? { ktpUrl } : {}),
+                    ...(kkUrl ? { kkUrl } : {}),
                 }
             });
             primaryRegistrantId = mainReg.id;
 
             // Create Family Members
-            for (const pax of additionalPassengers) {
-                await (tx.registrant as any).create({
-                    data: {
-                        nama: pax.nama,
-                        nik: pax.nik,
-                        phone: phone, // Inherit phone
-                        tujuan: tujuan, // Inherit tujuan
-                        alamat_saat_ini: alamat_saat_ini, // Inherit address
-                        // @ts-ignore
-                        jenisKelamin: pax.jenisKelamin,
-                        hubungan: pax.hubungan || 'Kerabat',
-                        status: 'Pending',
-                        eventId: eventId,
-                        bookingCode: bookingCode,
-                        parentId: primaryRegistrantId
-                    }
-                });
+            for (let i = 0; i < additionalPassengers.length; i++) {
+                const pax = additionalPassengers[i];
+                const paxData: any = {
+                    nama: pax.nama,
+                    nik: pax.nik,
+                    phone: phone, // Inherit phone
+                    tujuan: tujuan, // Inherit tujuan
+                    alamat_saat_ini: alamat_saat_ini, // Inherit address
+                    // @ts-ignore
+                    jenisKelamin: pax.jenisKelamin,
+                    hubungan: pax.hubungan || 'Kerabat',
+                    status: 'Pending',
+                    eventId: eventId,
+                    bookingCode: bookingCode,
+                    parentId: primaryRegistrantId
+                };
+
+                const paxKtpFile = formData.get(`pax_${i}_ktpFile`) as File | null;
+                if (paxKtpFile && paxKtpFile.size > 0) {
+                    const fileExt = paxKtpFile.type === 'application/pdf' ? 'pdf' : (paxKtpFile.type.split('/')[1] === 'jpeg' ? 'jpg' : paxKtpFile.type.split('/')[1]);
+                    const fileName = `ktp_${pax.nik}_${eventId}_${Math.random().toString(36).substring(7)}.${fileExt}`;
+                    const { error: uploadError } = await supabaseAdmin.storage.from('documents').upload(`ktp/${fileName}`, paxKtpFile, { contentType: paxKtpFile.type, upsert: false });
+                    if (!uploadError) paxData.ktpUrl = `ktp/${fileName}`;
+                    else console.error("Family KTP Upload Error", uploadError);
+                }
+
+                await (tx.registrant as any).create({ data: paxData });
             }
         });
 
@@ -519,6 +586,27 @@ export async function updateRegistrantAdmin(id: string, formData: FormData) {
             return { success: false, message: 'Data tidak ditemukan.' };
         }
 
+        // Handle File Uploads (Main)
+        const ktpFile = formData.get('ktpFile') as File | null;
+        let ktpUrl = undefined;
+        if (ktpFile && ktpFile.size > 0) {
+            const fileExt = ktpFile.type === 'application/pdf' ? 'pdf' : (ktpFile.type.split('/')[1] === 'jpeg' ? 'jpg' : ktpFile.type.split('/')[1]);
+            const fileName = `ktp_${nik}_${mainRegistrant.eventId}_${Math.random().toString(36).substring(7)}.${fileExt}`;
+            const { error: uploadError } = await supabaseAdmin.storage.from('documents').upload(`ktp/${fileName}`, ktpFile, { contentType: ktpFile.type, upsert: false });
+            if (!uploadError) ktpUrl = `ktp/${fileName}`;
+            else console.error("KTP Upload Error", uploadError);
+        }
+
+        const kkFile = formData.get('kkFile') as File | null;
+        let kkUrl = undefined;
+        if (kkFile && kkFile.size > 0) {
+            const fileExt = kkFile.type === 'application/pdf' ? 'pdf' : (kkFile.type.split('/')[1] === 'jpeg' ? 'jpg' : kkFile.type.split('/')[1]);
+            const fileName = `kk_${nik}_${mainRegistrant.eventId}_${Math.random().toString(36).substring(7)}.${fileExt}`;
+            const { error: uploadError } = await supabaseAdmin.storage.from('documents').upload(`kk/${fileName}`, kkFile, { contentType: kkFile.type, upsert: false });
+            if (!uploadError) kkUrl = `kk/${fileName}`;
+            else console.error("KK Upload Error", uploadError);
+        }
+
         // Transaction for Main and Family Updates
         await prisma.$transaction(async (tx) => {
             // 1. Update Main Registrant
@@ -537,6 +625,8 @@ export async function updateRegistrantAdmin(id: string, formData: FormData) {
                     jenisKelamin,
                     tempat_lahir,
                     tanggal_lahir: tanggal_lahir_str ? new Date(tanggal_lahir_str) : null,
+                    ...(ktpUrl ? { ktpUrl } : {}),
+                    ...(kkUrl ? { kkUrl } : {}),
                 }
             });
 
@@ -558,7 +648,8 @@ export async function updateRegistrantAdmin(id: string, formData: FormData) {
             }
 
             // b. Update/Create incoming members
-            for (const pax of incomingPassengers) {
+            for (let i = 0; i < incomingPassengers.length; i++) {
+                const pax = incomingPassengers[i];
                 const paxData: any = {
                     nama: pax.nama,
                     nik: pax.nik,
@@ -572,6 +663,15 @@ export async function updateRegistrantAdmin(id: string, formData: FormData) {
                     bookingCode: mainRegistrant.bookingCode,
                     parentId: id,
                 };
+
+                const paxKtpFile = formData.get(`pax_${i}_ktpFile`) as File | null;
+                if (paxKtpFile && paxKtpFile.size > 0) {
+                    const fileExt = paxKtpFile.type === 'application/pdf' ? 'pdf' : (paxKtpFile.type.split('/')[1] === 'jpeg' ? 'jpg' : paxKtpFile.type.split('/')[1]);
+                    const fileName = `ktp_${pax.nik}_${mainRegistrant.eventId}_${Math.random().toString(36).substring(7)}.${fileExt}`;
+                    const { error: uploadError } = await supabaseAdmin.storage.from('documents').upload(`ktp/${fileName}`, paxKtpFile, { contentType: paxKtpFile.type, upsert: false });
+                    if (!uploadError) paxData.ktpUrl = `ktp/${fileName}`;
+                    else console.error("Family KTP Upload Error", uploadError);
+                }
 
                 if (pax.id) {
                     await (tx.registrant as any).update({

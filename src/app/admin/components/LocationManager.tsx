@@ -6,8 +6,10 @@ import { getLocations, createLocation, updateLocation, deleteLocation } from '@/
 import { getEventsAdmin } from '@/actions/quota';
 import ConfirmModal from './ConfirmModal';
 import EventSelector from './EventSelector';
+import { useToast } from './ToastProvider';
 
 export default function LocationManager() {
+    const toast = useToast();
     const [events, setEvents] = useState<any[]>([]);
     const [selectedEventId, setSelectedEventId] = useState<number | null>(null);
     const [locations, setLocations] = useState<any[]>([]);
@@ -48,22 +50,21 @@ export default function LocationManager() {
 
     const handleSave = async (formData: FormData) => {
         const name = formData.get('name') as string;
-        // City and Code hidden as per request
         const city = '';
         const code = '';
-        // Use region to store the TYPE (ORIGIN or DESTINATION)
         const region = editingLocation ? editingLocation.region : modalType;
 
         if (editingLocation) {
             await updateLocation(editingLocation.id, { name, code, city, region });
+            toast.success('Lokasi Diperbarui', `Lokasi "${name}" berhasil diperbarui.`);
             setEditingLocation(null);
         } else {
             if (!selectedEventId) return;
             await createLocation({ name, code, city, region, eventId: selectedEventId });
+            toast.success('Lokasi Ditambahkan', `Lokasi "${name}" berhasil ditambahkan.`);
             setShowModal(false);
         }
 
-        // Reload locations
         const locs = await getLocations();
         setLocations(locs);
     };
@@ -71,6 +72,7 @@ export default function LocationManager() {
     const handleDelete = async () => {
         if (!confirmAction) return;
         await deleteLocation(confirmAction.id);
+        toast.success('Lokasi Dihapus', 'Lokasi beserta rute terkait telah dihapus.');
         setConfirmAction(null);
         const locs = await getLocations();
         setLocations(locs);

@@ -1,5 +1,5 @@
 
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, Registrant } from '../src/lib/generated-prisma';
 
 const prisma = new PrismaClient();
 
@@ -17,7 +17,7 @@ async function main() {
         console.log('User Afdal Velix not found.');
         // Let's try to list all users to see the name
         const allUsers = await prisma.registrant.findMany();
-        console.log('Available users:', allUsers.map(u => u.nama));
+        console.log('Available users:', allUsers.map((u: Registrant) => u.nama));
         return;
     }
 

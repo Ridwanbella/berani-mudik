@@ -32,7 +32,7 @@ export default function ScheduleFormModal({
     };
 
     // Format dates for datetime-local input (YYYY-MM-DDTHH:mm)
-    const formatDateForInput = (date: Date | string | undefined) => {
+    const formatDateForInput = (date: Date | string | undefined | null) => {
         if (!date) return undefined;
         const d = new Date(date);
         return d.toISOString().slice(0, 16);

@@ -4,8 +4,10 @@ import React, { useState, useEffect } from 'react';
 import { Plus, Calendar, Clock, Edit, Trash2, CheckCircle2, AlertCircle } from 'lucide-react';
 import { getEventsAdmin, createEvent, toggleEventStatus, deleteEvent, updateEvent } from '@/actions/quota';
 import ConfirmModal from './ConfirmModal';
+import { useToast } from './ToastProvider';
 
 export default function EventManager() {
+    const toast = useToast();
     const [events, setEvents] = useState<any[]>([]);
     const [isLoading, setIsLoading] = useState(false);
     const [showModal, setShowModal] = useState(false);
@@ -26,10 +28,11 @@ export default function EventManager() {
     const handleCreate = async (formData: FormData) => {
         const res = await createEvent(null, formData);
         if (res.success) {
+            toast.success('Event Dibuat', 'Event mudik baru berhasil disimpan.');
             setShowModal(false);
             loadEvents();
         } else {
-            alert(res.message);
+            toast.error('Gagal Membuat Event', res.message);
         }
     };
 
@@ -37,10 +40,11 @@ export default function EventManager() {
         if (!editingEvent) return;
         const res = await updateEvent(editingEvent.id, formData);
         if (res.success) {
+            toast.success('Event Diperbarui', 'Perubahan event berhasil disimpan.');
             setEditingEvent(null);
             loadEvents();
         } else {
-            alert(res.message);
+            toast.error('Gagal Memperbarui', res.message);
         }
     };
 
@@ -48,6 +52,7 @@ export default function EventManager() {
         if (!confirmAction) return;
         const { id, current } = confirmAction;
         await toggleEventStatus(id, !current);
+        toast.info(current ? 'Event Dinonaktifkan' : 'Event Diaktifkan', current ? 'Pendaftaran kini ditutup.' : 'Event ini kini menerima pendaftaran.');
         loadEvents();
         setConfirmAction(null);
     };
@@ -55,6 +60,7 @@ export default function EventManager() {
     const handleDelete = async () => {
         if (!confirmAction) return;
         await deleteEvent(confirmAction.id);
+        toast.success('Event Dihapus', 'Event beserta seluruh datanya telah dihapus.');
         loadEvents();
         setConfirmAction(null);
     };

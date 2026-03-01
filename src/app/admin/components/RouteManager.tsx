@@ -107,18 +107,22 @@ export default function RouteManager() {
                 busIds: busIds.length > 0 ? busIds : undefined
             };
 
+            let result;
             if (editingRoute) {
-                await upsertRoute({ ...data, id: editingRoute.id });
+                result = await upsertRoute({ ...data, id: editingRoute.id });
                 setEditingRoute(null);
             } else {
-                await upsertRoute(data);
+                result = await upsertRoute(data);
+            }
+            if (result && !result.success) {
+                alert(result.message || "Gagal menyimpan rute");
             }
             setShowRouteModal(false);
             const rts = await getRoutes(selectedEventId);
             setRoutes(rts);
         } catch (e) {
             console.error(e);
-            alert("Gagal menyimpan rute");
+            alert("Gagal menyimpan rute: " + (e instanceof Error ? e.message : String(e)));
         } finally {
             setIsSaving(false);
         }

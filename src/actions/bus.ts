@@ -210,7 +210,10 @@ export async function assignBusToRegistrant(registrantId: string, destinationNam
 
         // 4. Final Updates
         if (targetBusId) {
-            const selectedBus = await prisma.bus.findUnique({ where: { id: targetBusId } });
+            const selectedBus = await prisma.bus.findUnique({
+                where: { id: targetBusId },
+                include: { _count: { select: { registrants: { where: { status: 'Approved' } } } } }
+            });
             if (!selectedBus) return null;
 
             console.log(`[ASSIGN] Assigning Bus ID: ${targetBusId} (${selectedBus.name})`);

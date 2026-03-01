@@ -16,6 +16,7 @@ export type BookingRequest = {
     tempat_lahir: string;
     alamat_saat_ini: string;
     ktpUrl?: string;
+    kkUrl?: string;
     hubungan?: string;
     parentId?: string; // For dependent bookings
     bookingCode?: string;
@@ -109,6 +110,7 @@ export class BookingService {
                 tempat_lahir: data.tempat_lahir,
                 alamat_saat_ini: data.alamat_saat_ini,
                 ktpUrl: data.ktpUrl,
+                kkUrl: data.kkUrl,
                 hubungan: data.hubungan,
                 parentId: data.parentId,
                 bookingCode: data.bookingCode,

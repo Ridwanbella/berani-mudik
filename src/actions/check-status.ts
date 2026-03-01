@@ -33,7 +33,13 @@ export async function checkStatus(prevState: any, formData: FormData) {
             },
             include: {
                 event: true,
-                bus: true,
+                bus: {
+                    include: {
+                        transportGroup: true,
+                        Armada: true
+                    }
+                },
+                armada: true,
                 segments: {
                     include: {
                         route: {
@@ -65,7 +71,13 @@ export async function checkStatus(prevState: any, formData: FormData) {
                 id: { not: registrant.id } // All except the one we found above (if we want to list separately)
             },
             include: {
-                bus: true
+                bus: {
+                    include: {
+                        transportGroup: true,
+                        Armada: true
+                    }
+                },
+                armada: true
             },
             orderBy: {
                 createdAt: 'asc'

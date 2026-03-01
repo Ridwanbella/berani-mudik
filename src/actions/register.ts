@@ -82,6 +82,7 @@ export async function submitRegistration(prevState: any, formData: FormData) {
         jenisKelamin: formData.get('jenisKelamin')?.toString().trim(),
         phone: formData.get('phone')?.toString().trim(),
         tujuan: formData.get('tujuan')?.toString().trim(), // Display name
+        asal: formData.get('asal')?.toString().trim() || '', // Origin location name
         alamat_saat_ini: formData.get('alamat_saat_ini')?.toString().trim(),
         eventId: formData.get('eventId'),
         syaratOk: formData.get('syaratOk') === 'on',
@@ -102,6 +103,7 @@ export async function submitRegistration(prevState: any, formData: FormData) {
     }
 
     const { nik, nama, tempat_lahir, tanggal_lahir, jenisKelamin, phone, tujuan, alamat_saat_ini } = validation.data;
+    const asalName = rawData.asal || '';
     const eventIdInput = rawData.eventId ? parseInt(rawData.eventId.toString()) : null;
     let routeIds: number[] = [];
     try {
@@ -173,8 +175,11 @@ export async function submitRegistration(prevState: any, formData: FormData) {
             return { success: false, message: "Tujuan tidak valid." };
         }
 
+        const kkFile = formData.get('kkFile') as File | null;
+
         // 7. Handle File Upload (Main Only)
         let ktpUrl = null;
+        let kkUrl = null;
         if (ktpFile && ktpFile.size > 0) {
             const allowedTypes = ['image/jpeg', 'image/png', 'application/pdf'];
             if (!allowedTypes.includes(ktpFile.type)) {
@@ -193,9 +198,32 @@ export async function submitRegistration(prevState: any, formData: FormData) {
 
             if (uploadError) {
                 console.error("Upload Error:", uploadError);
-                return { success: false, message: "Gagal unggah dokumen identitas." };
+                return { success: false, message: "Gagal unggah dokumen identitas KTP." };
             }
             ktpUrl = `ktp/${fileName}`;
+        }
+
+        if (kkFile && kkFile.size > 0) {
+            const allowedTypes = ['image/jpeg', 'image/png', 'application/pdf'];
+            if (!allowedTypes.includes(kkFile.type)) {
+                return { success: false, message: "Tipe file KK tidak diizinkan." };
+            }
+            if (kkFile.size > 5 * 1024 * 1024) {
+                return { success: false, message: "Ukuran file KK maksimal 5MB." };
+            }
+
+            const fileExt = kkFile.type === 'application/pdf' ? 'pdf' : (kkFile.type.split('/')[1] === 'jpeg' ? 'jpg' : kkFile.type.split('/')[1]);
+            const fileName = `kk_${nik}_${activeEvent.id}_${Math.random().toString(36).substring(7)}.${fileExt}`;
+
+            const { error: uploadError } = await supabaseAdmin.storage
+                .from('documents')
+                .upload(`kk/${fileName}`, kkFile, { contentType: kkFile.type, upsert: false });
+
+            if (uploadError) {
+                console.error("Upload Error (KK):", uploadError);
+                return { success: false, message: "Gagal unggah Kartu Keluarga." };
+            }
+            kkUrl = `kk/${fileName}`;
         }
 
         // 7. Prepare Booking Requests
@@ -273,7 +301,7 @@ export async function submitRegistration(prevState: any, formData: FormData) {
             nama: mainPax.nama,
             phone: phone,
             email: '',
-            asal: '', // Origin name? route.origin.name
+            asal: asalName, // Origin location name from form
             tujuan: tujuan,
             eventId: activeEvent.id,
             routeIds: routeIds,
@@ -282,6 +310,7 @@ export async function submitRegistration(prevState: any, formData: FormData) {
             tempat_lahir: mainPax.tempat_lahir,
             alamat_saat_ini: alamat_saat_ini,
             ktpUrl: ktpUrl,
+            kkUrl: kkUrl,
             hubungan: "Kepala Keluarga",
             bookingCode: bookingCode,
             isWaitingList: isWaitingList,
@@ -289,6 +318,28 @@ export async function submitRegistration(prevState: any, formData: FormData) {
 
         for (let i = 1; i < allPassengers.length; i++) {
             const pax = allPassengers[i];
+
+            let paxKtpUrl = null;
+            const paxKtpFile = formData.get(`pax_${i - 1}_ktpFile`) as File | null;
+
+            if (paxKtpFile && paxKtpFile.size > 0) {
+                const allowedTypes = ['image/jpeg', 'image/png', 'application/pdf'];
+                if (allowedTypes.includes(paxKtpFile.type) && paxKtpFile.size <= 5 * 1024 * 1024) {
+                    const fileExt = paxKtpFile.type === 'application/pdf' ? 'pdf' : (paxKtpFile.type.split('/')[1] === 'jpeg' ? 'jpg' : paxKtpFile.type.split('/')[1]);
+                    const fileName = `ktp_${pax.nik}_${activeEvent.id}_${Math.random().toString(36).substring(7)}.${fileExt}`;
+
+                    const { error: uploadError } = await supabaseAdmin.storage
+                        .from('documents')
+                        .upload(`ktp/${fileName}`, paxKtpFile, { contentType: paxKtpFile.type, upsert: false });
+
+                    if (!uploadError) {
+                        paxKtpUrl = `ktp/${fileName}`;
+                    } else {
+                        console.error("Passenger Upload Error:", uploadError);
+                    }
+                }
+            }
+
             bookingRequests.push({
                 nik: pax.nik,
                 nama: pax.nama,
@@ -298,11 +349,9 @@ export async function submitRegistration(prevState: any, formData: FormData) {
                 routeIds: routeIds,
                 jenisKelamin: pax.jenisKelamin,
                 tanggal_lahir: new Date("1970-01-01"), // Default date for family if missing
-                // In form step 1: "Data Identitas Pendaftar" (Main) has DOB.
-                // Family members: NIK, Nama, Hubungan, JK. (No DOB, No Place of Birth).
-                // So we use defaults or nulls.
                 tempat_lahir: '-',
                 alamat_saat_ini: alamat_saat_ini,
+                ktpUrl: paxKtpUrl,
                 hubungan: pax.hubungan,
                 bookingCode: bookingCode,
                 isWaitingList: isWaitingList,

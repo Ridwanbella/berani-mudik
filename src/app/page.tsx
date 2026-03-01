@@ -7,6 +7,8 @@ import Link from 'next/link';
 import {
   Bus,
   MapPin,
+  Menu,
+  X,
   Users,
   ChevronRight,
   CheckCircle2,
@@ -23,14 +25,17 @@ import {
   Instagram
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 
 export default function LandingPage() {
   const [scrolled, setScrolled] = useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [realStats, setRealStats] = useState({
     totalQuota: 0,
     totalRegistered: 0,
     remainingQuota: 0,
     totalVerified: 0,
+    destinationsStats: [] as { name: string, count: number }[],
     eventName: 'Loading...',
     eventYear: new Date().getFullYear(),
     registrationStart: null as Date | null,
@@ -102,10 +107,45 @@ export default function LandingPage() {
             </Link>
           </div>
 
-          <button className="md:hidden bg-blue-100 p-2 rounded-lg text-blue-900">
-            <Users size={20} />
+          <button
+            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+            className="md:hidden bg-blue-100 p-2.5 rounded-xl text-blue-900 active:scale-95 transition-transform"
+          >
+            {isMobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
         </div>
+
+        {/* Mobile Nav Dropdown */}
+        <AnimatePresence>
+          {isMobileMenuOpen && (
+            <motion.div
+              initial={{ opacity: 0, y: -20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              className="absolute top-full left-0 w-full bg-white shadow-2xl border-b border-blue-100 flex flex-col p-4 gap-2 md:hidden"
+            >
+              {['Beranda', 'Kategori', 'Tata Cara', 'Cek Status'].map((item) => (
+                <a
+                  key={item}
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  href={item === 'Cek Status' ? '/cek-status' : `#${item.toLowerCase().replace(' ', '-')}`}
+                  className="px-4 py-3 text-sm font-bold text-blue-900 hover:bg-blue-50 rounded-xl transition-all"
+                >
+                  {item}
+                </a>
+              ))}
+              <div className="pt-2 mt-2 border-t border-slate-100">
+                <Link
+                  href="/register"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="w-full bg-blue-600 text-white px-6 py-3.5 rounded-xl font-bold text-sm shadow-xl shadow-blue-900/10 flex items-center justify-center gap-2 active:scale-95 transition-all"
+                >
+                  Daftar Sekarang <ArrowRight size={16} />
+                </Link>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </nav>
 
       {/* Hero Section - Single Pimpinan Photo */}
@@ -155,13 +195,111 @@ export default function LandingPage() {
               </p>
 
               {/* Stats Badge - Interactive */}
-              <div className="absolute -right-4 md:-right-20 -bottom-10 md:-bottom-20 w-32 h-32 md:w-44 md:h-44 bg-blue-900 rounded-full flex flex-col items-center justify-center text-white border-8 border-white shadow-2xl rotate-12 animate-bounce-slow z-20">
-                <p className="text-[10px] uppercase font-bold opacity-60 mb-1">Total Kuota</p>
-                <p className="text-2xl md:text-4xl font-black leading-none">{realStats.totalQuota.toLocaleString('id-ID')}</p>
-                <p className="text-[9px] uppercase font-bold text-amber-500 mt-1 tracking-widest">Kursi Tersedia</p>
+              <div className="absolute -right-2 md:-right-20 -bottom-8 md:-bottom-20 w-28 h-28 md:w-44 md:h-44 bg-blue-900 rounded-full flex flex-col items-center justify-center text-white border-8 border-white shadow-2xl rotate-12 animate-bounce-slow z-20 hover:scale-110 hover:rotate-0 transition-transform duration-500 cursor-default">
+                <p className="text-[9px] md:text-[10px] uppercase font-bold opacity-60 mb-0.5 md:mb-1">Sisa Kuota</p>
+                <p className="text-xl md:text-4xl font-black leading-none">{realStats.remainingQuota.toLocaleString('id-ID')}</p>
+                <p className="text-[8px] md:text-[9px] uppercase font-bold text-amber-500 mt-1 mt-0.5 md:mt-1 tracking-widest">Kursi Tersedia</p>
               </div>
             </motion.div>
           </div>
+        </div>
+      </section>
+
+      {/* Stats Summary Section */}
+      <section className="pb-12 pt-8 bg-transparent relative z-20">
+        <div className="container mx-auto px-4 md:px-8">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.2 }}
+            className="bg-white rounded-[32px] shadow-2xl shadow-blue-900/10 border border-blue-50 p-8 md:p-12"
+          >
+            <div className="text-center mb-8">
+              <h3 className="text-2xl font-black text-blue-950 uppercase tracking-tight">Statistik Pendaftar</h3>
+              <p className="text-sm font-bold text-blue-600/70 uppercase tracking-widest mt-1">Update Real-Time</p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              {/* Total Quota */}
+              <div className="flex flex-col items-center justify-center p-6 bg-blue-50/50 border border-blue-100/50 rounded-2xl transition-all hover:bg-blue-50">
+                <div className="w-14 h-14 bg-white rounded-xl shadow-sm flex items-center justify-center text-blue-500 mb-4">
+                  <Users size={28} />
+                </div>
+                <p className="text-4xl font-black text-blue-900">{realStats.totalQuota.toLocaleString('id-ID')}</p>
+                <p className="text-xs font-black text-blue-600 uppercase tracking-widest mt-2">Total Kuota</p>
+              </div>
+
+              {/* Registered */}
+              <div className="flex flex-col items-center justify-center p-6 bg-amber-50/50 border border-amber-100/50 rounded-2xl transition-all hover:bg-amber-50">
+                <div className="w-14 h-14 bg-white rounded-xl shadow-sm flex items-center justify-center text-amber-500 mb-4">
+                  <CheckCircle2 size={28} />
+                </div>
+                <p className="text-4xl font-black text-amber-900">{realStats.totalRegistered.toLocaleString('id-ID')}</p>
+                <p className="text-xs font-black text-amber-600 uppercase tracking-widest mt-2">Pendaftar</p>
+              </div>
+
+              {/* Remaining */}
+              <div className="flex flex-col items-center justify-center p-6 bg-emerald-50/50 border border-emerald-100/50 rounded-2xl transition-all hover:bg-emerald-50">
+                <div className="w-14 h-14 bg-white rounded-xl shadow-sm flex items-center justify-center text-emerald-500 mb-4">
+                  <Bus size={28} />
+                </div>
+                <p className="text-4xl font-black text-emerald-900">{realStats.remainingQuota.toLocaleString('id-ID')}</p>
+                <p className="text-xs font-black text-emerald-600 uppercase tracking-widest mt-2">Sisa Kuota</p>
+              </div>
+            </div>
+
+            {/* Destinations Stats */}
+            {realStats.destinationsStats.length > 0 && (
+              <div className="mt-12 pt-8 border-t border-slate-100">
+                <h4 className="text-center font-black text-sm text-slate-400 uppercase tracking-widest mb-6">Sebaran Tujuan Pemudik</h4>
+                <div className="w-full h-[300px]">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart data={realStats.destinationsStats} margin={{ top: 20, right: 30, left: -20, bottom: 20 }}>
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                      <XAxis
+                        dataKey="name"
+                        axisLine={false}
+                        tickLine={false}
+                        tick={{ fill: '#94a3b8', fontSize: 10, fontWeight: 700 }}
+                        dy={10}
+                      />
+                      <YAxis
+                        allowDecimals={false}
+                        axisLine={false}
+                        tickLine={false}
+                        tick={{ fill: '#94a3b8', fontSize: 10, fontWeight: 700 }}
+                      />
+                      <Tooltip
+                        cursor={{ stroke: '#e2e8f0', strokeWidth: 2, strokeDasharray: '3 3' }}
+                        content={({ active, payload }) => {
+                          if (active && payload && payload.length) {
+                            return (
+                              <div className="bg-white border border-blue-100 shadow-xl rounded-2xl p-4 flex flex-col items-center min-w-[120px]">
+                                <p className="font-bold text-slate-700 uppercase tracking-wider text-[10px] mb-1">{payload[0].payload.name}</p>
+                                <p className="text-blue-600 font-black text-3xl leading-none">{payload[0].value}</p>
+                                <p className="text-[9px] font-bold text-slate-400 mt-1 uppercase tracking-widest">Pemudik</p>
+                              </div>
+                            );
+                          }
+                          return null;
+                        }}
+                      />
+                      <Line
+                        type="monotone"
+                        dataKey="count"
+                        stroke="transparent"
+                        strokeWidth={0}
+                        isAnimationActive={true}
+                        animationDuration={1500}
+                        dot={{ r: 6, fill: '#3b82f6', stroke: '#dbeafe', strokeWidth: 3 }}
+                        activeDot={{ r: 10, fill: '#f59e0b', stroke: '#fff', strokeWidth: 4, className: "drop-shadow-lg" }}
+                      />
+                    </LineChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            )}
+          </motion.div>
         </div>
       </section>
 
@@ -173,7 +311,7 @@ export default function LandingPage() {
             <p className="text-blue-600/70 font-medium text-lg italic">"Pilih jalur perjalanan terbaik untuk kepulangan Anda"</p>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12">
+          <div className="grid grid-cols-1 gap-8 max-w-2xl mx-auto">
             {/* Angkutan Darat */}
             <motion.div
               whileHover={{ y: -10 }}
@@ -227,61 +365,7 @@ export default function LandingPage() {
               </div>
             </motion.div>
 
-            {/* Angkutan Laut */}
-            <motion.div
-              whileHover={{ y: -10 }}
-              className="bg-white rounded-[48px] overflow-hidden shadow-2xl shadow-blue-900/5 border border-blue-50 flex flex-col h-full group"
-            >
-              <div className="h-72 relative overflow-hidden">
-                <img
-                  src="https://images.unsplash.com/photo-1544498527-3df72f782c5e?q=80&w=2000&auto=format&fit=crop"
-                  alt="Sulteng Nambaso Ship"
-                  className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-blue-700 via-blue-900/20 to-transparent" />
-                <div className="absolute bottom-8 left-8 flex items-center gap-4">
-                  <div className="w-16 h-16 bg-white/10 backdrop-blur-xl rounded-2xl flex items-center justify-center border border-white/20 shadow-lg">
-                    <Ship size={32} className="text-white" />
-                  </div>
-                  <div className="text-white">
-                    <p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan-400">Lintas Kepulauan</p>
-                    <h4 className="text-3xl font-black tracking-tight">ANGKUTAN LAUT</h4>
-                  </div>
-                </div>
-                <div className="absolute top-6 right-6 px-4 py-1.5 bg-cyan-600 text-white text-[10px] font-black italic rounded-full shadow-lg">
-                  #SULTENGNAMBASO
-                </div>
-              </div>
 
-              <div className="p-10 space-y-8 flex-1">
-                <div className="grid grid-cols-1 gap-6">
-                  <div className="flex items-start gap-4 p-4 rounded-2xl bg-cyan-50/50 border border-cyan-100/50">
-                    <Calendar className="text-cyan-600 mt-1 shrink-0" size={20} />
-                    <div>
-                      <p className="text-[10px] font-black text-cyan-700 uppercase tracking-widest mb-1">Periode Pendaftaran</p>
-                      <p className="text-base font-extrabold text-cyan-900">19 Feb s/d 05 Maret 2026</p>
-                      <p className="text-[10px] text-cyan-500 font-bold mt-1">Hanya Tersedia Pendaftaran Online</p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-start gap-4 p-4 rounded-2xl bg-blue-50/50 border border-blue-100/50">
-                    <Clock className="text-blue-600 mt-1 shrink-0" size={20} />
-                    <div>
-                      <p className="text-[10px] font-black text-blue-700 uppercase tracking-widest mb-1">Jadwal Berangkat</p>
-                      <p className="text-base font-extrabold text-blue-900">14, 15, & 17 Maret 2026</p>
-                      <p className="text-[10px] text-blue-500 font-bold mt-1">Tj. Perak · Semayang · Luwuk</p>
-                    </div>
-                  </div>
-                </div>
-
-                <Link
-                  href="/register"
-                  className="block w-full text-center bg-blue-700 hover:bg-blue-800 text-white font-black py-5 rounded-2xl shadow-xl shadow-cyan-900/10 transition-all uppercase tracking-[0.15em] text-sm active:scale-95"
-                >
-                  Daftar Jalur Laut
-                </Link>
-              </div>
-            </motion.div>
           </div>
         </div>
       </section>
@@ -338,16 +422,16 @@ export default function LandingPage() {
           <p className="text-blue-900/60 text-lg md:text-xl font-medium max-w-2xl mx-auto italic">
             "Sistem pendaftaran online yang tertib, cepat, dan sepenuhnya gratis untuk masyarakat Sulawesi Tengah."
           </p>
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-6 pt-6">
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-4 md:gap-6 pt-6">
             <Link
               href="/register"
-              className="w-full sm:w-auto px-12 py-6 bg-blue-600 hover:bg-blue-700 text-white rounded-3xl font-black text-xl shadow-[0_20px_40px_rgba(37,99,235,0.2)] transition-all hover:-translate-y-2 flex items-center justify-center gap-3 group"
+              className="w-full sm:w-auto px-8 md:px-12 py-5 md:py-6 bg-blue-600 hover:bg-blue-700 text-white rounded-3xl font-black text-lg md:text-xl shadow-[0_20px_40px_rgba(37,99,235,0.2)] transition-all hover:-translate-y-2 flex items-center justify-center gap-3 group active:scale-95"
             >
               DAFTAR SEKARANG <ArrowRight className="group-hover:translate-x-3 transition-transform" />
             </Link>
             <Link
               href="/cek-status"
-              className="w-full sm:w-auto px-12 py-6 bg-white border-2 border-blue-100 text-blue-800 rounded-3xl font-black text-xl hover:border-blue-600 hover:bg-blue-50 transition-all font-bold"
+              className="w-full sm:w-auto px-8 md:px-12 py-5 md:py-6 bg-white border-2 border-blue-100 text-blue-800 rounded-3xl font-black text-lg md:text-xl hover:border-blue-600 hover:bg-blue-50 transition-all font-bold active:scale-95"
             >
               CEK STATUS
             </Link>
@@ -405,10 +489,14 @@ export default function LandingPage() {
 
             <div>
               <h5 className="font-black text-xs uppercase tracking-[0.3em] text-blue-500 mb-8">Penyelenggara</h5>
-              <div className="flex items-center gap-6 bg-blue-900/20 p-6 rounded-[32px] border border-blue-800/30">
-                <img src="/logo-sulteng.png" alt="Prov" className="h-12 w-auto grayscale opacity-50 hover:grayscale-0 hover:opacity-100 transition-all shadow-sm" />
-                <div className="w-px h-10 bg-blue-800" />
-                <img src="/logo-dishub.png" alt="Dishub" className="h-12 w-auto grayscale opacity-50 hover:grayscale-0 hover:opacity-100 transition-all shadow-sm" />
+              <div className="inline-flex items-center gap-6 bg-blue-900/20 p-4 rounded-[28px] border border-blue-800/30">
+                <div className="bg-white p-3 rounded-2xl flex items-center justify-center shadow-lg hover:scale-105 transition-transform duration-300">
+                  <img src="/logo-sulteng.png" alt="Prov" className="h-12 w-auto object-contain" />
+                </div>
+                <div className="h-10 w-px bg-blue-800/60" />
+                <div className="bg-white p-3 rounded-2xl flex items-center justify-center shadow-lg hover:scale-105 transition-transform duration-300">
+                  <img src="/logo-dishub.png" alt="Dishub" className="h-12 w-auto object-contain" />
+                </div>
               </div>
             </div>
           </div>

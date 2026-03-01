@@ -134,11 +134,17 @@ export async function updateTransportGroup(id: number, data: { name: string; typ
 
 export async function deleteTransportGroup(id: number) {
     try {
+        // Hapus semua bus yang terkait dengan armada ini agar bisa dihapus
+        await prisma.bus.deleteMany({ where: { transportGroupId: id } });
+
+        // Hapus armada
         await prisma.transportGroup.delete({ where: { id } });
         revalidatePath('/admin');
+        revalidatePath('/admin/armada');
         return { success: true };
-    } catch (e) {
-        return { success: false, message: "Gagal hapus grup." };
+    } catch (e: any) {
+        console.error("Delete Group Error:", e);
+        return { success: false, message: "Gagal hapus armada, pastikan armada ini tidak sedang digunakan pada rute aktif." };
     }
 }
 
@@ -192,11 +198,19 @@ export async function updateBus(id: number, data: { name: string; nopol: string;
 
 export async function deleteBus(id: number) {
     try {
+        // Lepaskan relasi bus dari rute agar bus bisa dihapus
+        await prisma.route.updateMany({
+            where: { busId: id },
+            data: { busId: null }
+        });
+
         await prisma.bus.delete({ where: { id } });
         revalidatePath('/admin');
+        revalidatePath('/admin/armada');
         return { success: true };
-    } catch (e) {
-        return { success: false, message: "Gagal hapus bus." };
+    } catch (e: any) {
+        console.error("Delete Bus Error:", e);
+        return { success: false, message: "Gagal hapus bus. Pastikan bus ini tidak terkait data penting lainnya." };
     }
 }
 
@@ -290,11 +304,34 @@ export async function upsertRoute(data: {
                     const bus = buses.find(b => b.id === busId);
                     const busCapacity = bus ? bus.seats : (data.capacityTotal || 0);
 
-                    await prisma.route.create({
-                        data: {
-                            originId: data.originId,
-                            destinationId: data.destinationId,
-                            transportGroupId: data.transportGroupId,
+                    const routeData = {
+                        originId: data.originId,
+                        destinationId: data.destinationId,
+                        transportGroupId: data.transportGroupId,
+                        capacityTotal: busCapacity,
+                        quota: busCapacity,
+                        price: defaults.price,
+                        duration: defaults.duration,
+                        departureDate: defaults.departureDate,
+                        departurePoint: defaults.departurePoint,
+                        isActive: defaults.isActive,
+                        eventId: data.eventId,
+                        busId: busId
+                    };
+
+                    // Use upsert to handle duplicate unique constraint gracefully
+                    await prisma.route.upsert({
+                        where: {
+                            eventId_originId_destinationId_transportGroupId_busId: {
+                                eventId: data.eventId,
+                                originId: data.originId,
+                                destinationId: data.destinationId,
+                                transportGroupId: data.transportGroupId,
+                                busId: busId
+                            }
+                        },
+                        create: routeData,
+                        update: {
                             capacityTotal: busCapacity,
                             quota: busCapacity,
                             price: defaults.price,
@@ -302,8 +339,6 @@ export async function upsertRoute(data: {
                             departureDate: defaults.departureDate,
                             departurePoint: defaults.departurePoint,
                             isActive: defaults.isActive,
-                            eventId: data.eventId,
-                            busId: busId
                         }
                     });
                 }
@@ -315,22 +350,49 @@ export async function upsertRoute(data: {
                     if (bus) finalCapacity = bus.seats;
                 }
 
-                await prisma.route.create({
-                    data: {
+                const routeData = {
+                    originId: data.originId,
+                    destinationId: data.destinationId,
+                    transportGroupId: data.transportGroupId,
+                    capacityTotal: finalCapacity,
+                    quota: finalCapacity,
+                    price: defaults.price,
+                    duration: defaults.duration,
+                    departureDate: defaults.departureDate,
+                    departurePoint: defaults.departurePoint,
+                    isActive: defaults.isActive,
+                    eventId: data.eventId,
+                    busId: data.busId ?? null
+                };
+
+                // Check for existing route to handle unique constraint gracefully
+                const existingRoute = await prisma.route.findFirst({
+                    where: {
+                        eventId: data.eventId,
                         originId: data.originId,
                         destinationId: data.destinationId,
                         transportGroupId: data.transportGroupId,
-                        capacityTotal: finalCapacity,
-                        quota: finalCapacity,
-                        price: defaults.price,
-                        duration: defaults.duration,
-                        departureDate: defaults.departureDate,
-                        departurePoint: defaults.departurePoint,
-                        isActive: defaults.isActive,
-                        eventId: data.eventId,
-                        busId: data.busId
+                        busId: data.busId ?? null
                     }
                 });
+
+                if (existingRoute) {
+                    // Update existing route instead of throwing duplicate error
+                    await prisma.route.update({
+                        where: { id: existingRoute.id },
+                        data: {
+                            capacityTotal: finalCapacity,
+                            quota: finalCapacity,
+                            price: defaults.price,
+                            duration: defaults.duration,
+                            departureDate: defaults.departureDate,
+                            departurePoint: defaults.departurePoint,
+                            isActive: defaults.isActive,
+                        }
+                    });
+                } else {
+                    await prisma.route.create({ data: routeData });
+                }
             }
         }
         // Auto-link routes to matching TripLines
@@ -339,9 +401,9 @@ export async function upsertRoute(data: {
 
         revalidatePath('/admin');
         return { success: true };
-    } catch (e) {
-        console.error(e);
-        return { success: false, message: "Gagal simpan rute. Pastikan tidak duplikat." };
+    } catch (e: any) {
+        console.error('upsertRoute error:', e);
+        return { success: false, message: e?.message || "Gagal simpan rute. Pastikan tidak duplikat." };
     }
 }
 

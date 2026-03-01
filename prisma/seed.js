@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const { PrismaClient } = require('@prisma/client');
+const { PrismaClient } = require('../src/lib/generated-prisma');
 
 // Load .env manually to ensure Prisma connects
 const envPath = path.join(__dirname, '../.env');
@@ -111,7 +111,6 @@ async function main() {
             nik: nik,
             phone: phone,
             tujuan: dest,
-            kategori: cat,
             asal: origin,
             status: status,
             createdAt: date,

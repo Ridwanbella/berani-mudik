@@ -10956,6 +10956,7 @@ export namespace Prisma {
     createdAt: Date | null
     updatedAt: Date | null
     ktpUrl: string | null
+    kkUrl: string | null
     busId: number | null
     bookingCode: string | null
     alamat_saat_ini: string | null
@@ -10984,6 +10985,7 @@ export namespace Prisma {
     createdAt: Date | null
     updatedAt: Date | null
     ktpUrl: string | null
+    kkUrl: string | null
     busId: number | null
     bookingCode: string | null
     alamat_saat_ini: string | null
@@ -11012,6 +11014,7 @@ export namespace Prisma {
     createdAt: number
     updatedAt: number
     ktpUrl: number
+    kkUrl: number
     busId: number
     bookingCode: number
     alamat_saat_ini: number
@@ -11054,6 +11057,7 @@ export namespace Prisma {
     createdAt?: true
     updatedAt?: true
     ktpUrl?: true
+    kkUrl?: true
     busId?: true
     bookingCode?: true
     alamat_saat_ini?: true
@@ -11082,6 +11086,7 @@ export namespace Prisma {
     createdAt?: true
     updatedAt?: true
     ktpUrl?: true
+    kkUrl?: true
     busId?: true
     bookingCode?: true
     alamat_saat_ini?: true
@@ -11110,6 +11115,7 @@ export namespace Prisma {
     createdAt?: true
     updatedAt?: true
     ktpUrl?: true
+    kkUrl?: true
     busId?: true
     bookingCode?: true
     alamat_saat_ini?: true
@@ -11225,6 +11231,7 @@ export namespace Prisma {
     createdAt: Date
     updatedAt: Date
     ktpUrl: string | null
+    kkUrl: string | null
     busId: number | null
     bookingCode: string | null
     alamat_saat_ini: string | null
@@ -11272,6 +11279,7 @@ export namespace Prisma {
     createdAt?: boolean
     updatedAt?: boolean
     ktpUrl?: boolean
+    kkUrl?: boolean
     busId?: boolean
     bookingCode?: boolean
     alamat_saat_ini?: boolean
@@ -11306,6 +11314,7 @@ export namespace Prisma {
     createdAt?: boolean
     updatedAt?: boolean
     ktpUrl?: boolean
+    kkUrl?: boolean
     busId?: boolean
     bookingCode?: boolean
     alamat_saat_ini?: boolean
@@ -11337,6 +11346,7 @@ export namespace Prisma {
     createdAt?: boolean
     updatedAt?: boolean
     ktpUrl?: boolean
+    kkUrl?: boolean
     busId?: boolean
     bookingCode?: boolean
     alamat_saat_ini?: boolean
@@ -11368,6 +11378,7 @@ export namespace Prisma {
     createdAt?: boolean
     updatedAt?: boolean
     ktpUrl?: boolean
+    kkUrl?: boolean
     busId?: boolean
     bookingCode?: boolean
     alamat_saat_ini?: boolean
@@ -11382,7 +11393,7 @@ export namespace Prisma {
     armadaId?: boolean
   }
 
-  export type RegistrantOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "nik" | "eventId" | "nama" | "phone" | "email" | "asal" | "tujuan" | "status" | "bookingType" | "createdAt" | "updatedAt" | "ktpUrl" | "busId" | "bookingCode" | "alamat_saat_ini" | "hubungan" | "parentId" | "tanggal_lahir" | "tempat_lahir" | "seatNumber" | "ticketCode" | "jenisKelamin" | "rejectionReason" | "armadaId", ExtArgs["result"]["registrant"]>
+  export type RegistrantOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "nik" | "eventId" | "nama" | "phone" | "email" | "asal" | "tujuan" | "status" | "bookingType" | "createdAt" | "updatedAt" | "ktpUrl" | "kkUrl" | "busId" | "bookingCode" | "alamat_saat_ini" | "hubungan" | "parentId" | "tanggal_lahir" | "tempat_lahir" | "seatNumber" | "ticketCode" | "jenisKelamin" | "rejectionReason" | "armadaId", ExtArgs["result"]["registrant"]>
   export type RegistrantInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     bus?: boolean | Registrant$busArgs<ExtArgs>
     armada?: boolean | Registrant$armadaArgs<ExtArgs>
@@ -11425,6 +11436,7 @@ export namespace Prisma {
       createdAt: Date
       updatedAt: Date
       ktpUrl: string | null
+      kkUrl: string | null
       busId: number | null
       bookingCode: string | null
       alamat_saat_ini: string | null
@@ -11878,6 +11890,7 @@ export namespace Prisma {
     readonly createdAt: FieldRef<"Registrant", 'DateTime'>
     readonly updatedAt: FieldRef<"Registrant", 'DateTime'>
     readonly ktpUrl: FieldRef<"Registrant", 'String'>
+    readonly kkUrl: FieldRef<"Registrant", 'String'>
     readonly busId: FieldRef<"Registrant", 'Int'>
     readonly bookingCode: FieldRef<"Registrant", 'String'>
     readonly alamat_saat_ini: FieldRef<"Registrant", 'String'>
@@ -18082,6 +18095,7 @@ export namespace Prisma {
     createdAt: 'createdAt',
     updatedAt: 'updatedAt',
     ktpUrl: 'ktpUrl',
+    kkUrl: 'kkUrl',
     busId: 'busId',
     bookingCode: 'bookingCode',
     alamat_saat_ini: 'alamat_saat_ini',
@@ -18888,6 +18902,7 @@ export namespace Prisma {
     createdAt?: DateTimeFilter<"Registrant"> | Date | string
     updatedAt?: DateTimeFilter<"Registrant"> | Date | string
     ktpUrl?: StringNullableFilter<"Registrant"> | string | null
+    kkUrl?: StringNullableFilter<"Registrant"> | string | null
     busId?: IntNullableFilter<"Registrant"> | number | null
     bookingCode?: StringNullableFilter<"Registrant"> | string | null
     alamat_saat_ini?: StringNullableFilter<"Registrant"> | string | null
@@ -18921,6 +18936,7 @@ export namespace Prisma {
     createdAt?: SortOrder
     updatedAt?: SortOrder
     ktpUrl?: SortOrderInput | SortOrder
+    kkUrl?: SortOrderInput | SortOrder
     busId?: SortOrderInput | SortOrder
     bookingCode?: SortOrderInput | SortOrder
     alamat_saat_ini?: SortOrderInput | SortOrder
@@ -18958,6 +18974,7 @@ export namespace Prisma {
     createdAt?: DateTimeFilter<"Registrant"> | Date | string
     updatedAt?: DateTimeFilter<"Registrant"> | Date | string
     ktpUrl?: StringNullableFilter<"Registrant"> | string | null
+    kkUrl?: StringNullableFilter<"Registrant"> | string | null
     busId?: IntNullableFilter<"Registrant"> | number | null
     bookingCode?: StringNullableFilter<"Registrant"> | string | null
     alamat_saat_ini?: StringNullableFilter<"Registrant"> | string | null
@@ -18991,6 +19008,7 @@ export namespace Prisma {
     createdAt?: SortOrder
     updatedAt?: SortOrder
     ktpUrl?: SortOrderInput | SortOrder
+    kkUrl?: SortOrderInput | SortOrder
     busId?: SortOrderInput | SortOrder
     bookingCode?: SortOrderInput | SortOrder
     alamat_saat_ini?: SortOrderInput | SortOrder
@@ -19027,6 +19045,7 @@ export namespace Prisma {
     createdAt?: DateTimeWithAggregatesFilter<"Registrant"> | Date | string
     updatedAt?: DateTimeWithAggregatesFilter<"Registrant"> | Date | string
     ktpUrl?: StringNullableWithAggregatesFilter<"Registrant"> | string | null
+    kkUrl?: StringNullableWithAggregatesFilter<"Registrant"> | string | null
     busId?: IntNullableWithAggregatesFilter<"Registrant"> | number | null
     bookingCode?: StringNullableWithAggregatesFilter<"Registrant"> | string | null
     alamat_saat_ini?: StringNullableWithAggregatesFilter<"Registrant"> | string | null
@@ -19971,6 +19990,7 @@ export namespace Prisma {
     createdAt?: Date | string
     updatedAt?: Date | string
     ktpUrl?: string | null
+    kkUrl?: string | null
     bookingCode?: string | null
     alamat_saat_ini?: string | null
     hubungan?: string | null
@@ -20002,6 +20022,7 @@ export namespace Prisma {
     createdAt?: Date | string
     updatedAt?: Date | string
     ktpUrl?: string | null
+    kkUrl?: string | null
     busId?: number | null
     bookingCode?: string | null
     alamat_saat_ini?: string | null
@@ -20031,6 +20052,7 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     ktpUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    kkUrl?: NullableStringFieldUpdateOperationsInput | string | null
     bookingCode?: NullableStringFieldUpdateOperationsInput | string | null
     alamat_saat_ini?: NullableStringFieldUpdateOperationsInput | string | null
     hubungan?: NullableStringFieldUpdateOperationsInput | string | null
@@ -20062,6 +20084,7 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     ktpUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    kkUrl?: NullableStringFieldUpdateOperationsInput | string | null
     busId?: NullableIntFieldUpdateOperationsInput | number | null
     bookingCode?: NullableStringFieldUpdateOperationsInput | string | null
     alamat_saat_ini?: NullableStringFieldUpdateOperationsInput | string | null
@@ -20092,6 +20115,7 @@ export namespace Prisma {
     createdAt?: Date | string
     updatedAt?: Date | string
     ktpUrl?: string | null
+    kkUrl?: string | null
     busId?: number | null
     bookingCode?: string | null
     alamat_saat_ini?: string | null
@@ -20119,6 +20143,7 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     ktpUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    kkUrl?: NullableStringFieldUpdateOperationsInput | string | null
     bookingCode?: NullableStringFieldUpdateOperationsInput | string | null
     alamat_saat_ini?: NullableStringFieldUpdateOperationsInput | string | null
     hubungan?: NullableStringFieldUpdateOperationsInput | string | null
@@ -20145,6 +20170,7 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     ktpUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    kkUrl?: NullableStringFieldUpdateOperationsInput | string | null
     busId?: NullableIntFieldUpdateOperationsInput | number | null
     bookingCode?: NullableStringFieldUpdateOperationsInput | string | null
     alamat_saat_ini?: NullableStringFieldUpdateOperationsInput | string | null
@@ -21142,6 +21168,7 @@ export namespace Prisma {
     createdAt?: SortOrder
     updatedAt?: SortOrder
     ktpUrl?: SortOrder
+    kkUrl?: SortOrder
     busId?: SortOrder
     bookingCode?: SortOrder
     alamat_saat_ini?: SortOrder
@@ -21176,6 +21203,7 @@ export namespace Prisma {
     createdAt?: SortOrder
     updatedAt?: SortOrder
     ktpUrl?: SortOrder
+    kkUrl?: SortOrder
     busId?: SortOrder
     bookingCode?: SortOrder
     alamat_saat_ini?: SortOrder
@@ -21204,6 +21232,7 @@ export namespace Prisma {
     createdAt?: SortOrder
     updatedAt?: SortOrder
     ktpUrl?: SortOrder
+    kkUrl?: SortOrder
     busId?: SortOrder
     bookingCode?: SortOrder
     alamat_saat_ini?: SortOrder
@@ -23037,6 +23066,7 @@ export namespace Prisma {
     createdAt?: Date | string
     updatedAt?: Date | string
     ktpUrl?: string | null
+    kkUrl?: string | null
     bookingCode?: string | null
     alamat_saat_ini?: string | null
     hubungan?: string | null
@@ -23066,6 +23096,7 @@ export namespace Prisma {
     createdAt?: Date | string
     updatedAt?: Date | string
     ktpUrl?: string | null
+    kkUrl?: string | null
     busId?: number | null
     bookingCode?: string | null
     alamat_saat_ini?: string | null
@@ -23222,6 +23253,7 @@ export namespace Prisma {
     createdAt?: DateTimeFilter<"Registrant"> | Date | string
     updatedAt?: DateTimeFilter<"Registrant"> | Date | string
     ktpUrl?: StringNullableFilter<"Registrant"> | string | null
+    kkUrl?: StringNullableFilter<"Registrant"> | string | null
     busId?: IntNullableFilter<"Registrant"> | number | null
     bookingCode?: StringNullableFilter<"Registrant"> | string | null
     alamat_saat_ini?: StringNullableFilter<"Registrant"> | string | null
@@ -23752,6 +23784,7 @@ export namespace Prisma {
     createdAt?: Date | string
     updatedAt?: Date | string
     ktpUrl?: string | null
+    kkUrl?: string | null
     bookingCode?: string | null
     alamat_saat_ini?: string | null
     hubungan?: string | null
@@ -23782,6 +23815,7 @@ export namespace Prisma {
     createdAt?: Date | string
     updatedAt?: Date | string
     ktpUrl?: string | null
+    kkUrl?: string | null
     bookingCode?: string | null
     alamat_saat_ini?: string | null
     hubungan?: string | null
@@ -24084,6 +24118,7 @@ export namespace Prisma {
     createdAt?: Date | string
     updatedAt?: Date | string
     ktpUrl?: string | null
+    kkUrl?: string | null
     bookingCode?: string | null
     alamat_saat_ini?: string | null
     hubungan?: string | null
@@ -24114,6 +24149,7 @@ export namespace Prisma {
     createdAt?: Date | string
     updatedAt?: Date | string
     ktpUrl?: string | null
+    kkUrl?: string | null
     busId?: number | null
     bookingCode?: string | null
     alamat_saat_ini?: string | null
@@ -25100,6 +25136,7 @@ export namespace Prisma {
     createdAt?: Date | string
     updatedAt?: Date | string
     ktpUrl?: string | null
+    kkUrl?: string | null
     bookingCode?: string | null
     alamat_saat_ini?: string | null
     hubungan?: string | null
@@ -25130,6 +25167,7 @@ export namespace Prisma {
     createdAt?: Date | string
     updatedAt?: Date | string
     ktpUrl?: string | null
+    kkUrl?: string | null
     busId?: number | null
     bookingCode?: string | null
     alamat_saat_ini?: string | null
@@ -25218,6 +25256,7 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     ktpUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    kkUrl?: NullableStringFieldUpdateOperationsInput | string | null
     bookingCode?: NullableStringFieldUpdateOperationsInput | string | null
     alamat_saat_ini?: NullableStringFieldUpdateOperationsInput | string | null
     hubungan?: NullableStringFieldUpdateOperationsInput | string | null
@@ -25248,6 +25287,7 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     ktpUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    kkUrl?: NullableStringFieldUpdateOperationsInput | string | null
     busId?: NullableIntFieldUpdateOperationsInput | number | null
     bookingCode?: NullableStringFieldUpdateOperationsInput | string | null
     alamat_saat_ini?: NullableStringFieldUpdateOperationsInput | string | null
@@ -25326,6 +25366,7 @@ export namespace Prisma {
     createdAt?: Date | string
     updatedAt?: Date | string
     ktpUrl?: string | null
+    kkUrl?: string | null
     bookingCode?: string | null
     alamat_saat_ini?: string | null
     hubungan?: string | null
@@ -25356,6 +25397,7 @@ export namespace Prisma {
     createdAt?: Date | string
     updatedAt?: Date | string
     ktpUrl?: string | null
+    kkUrl?: string | null
     busId?: number | null
     bookingCode?: string | null
     alamat_saat_ini?: string | null
@@ -25400,6 +25442,7 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     ktpUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    kkUrl?: NullableStringFieldUpdateOperationsInput | string | null
     bookingCode?: NullableStringFieldUpdateOperationsInput | string | null
     alamat_saat_ini?: NullableStringFieldUpdateOperationsInput | string | null
     hubungan?: NullableStringFieldUpdateOperationsInput | string | null
@@ -25430,6 +25473,7 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     ktpUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    kkUrl?: NullableStringFieldUpdateOperationsInput | string | null
     busId?: NullableIntFieldUpdateOperationsInput | number | null
     bookingCode?: NullableStringFieldUpdateOperationsInput | string | null
     alamat_saat_ini?: NullableStringFieldUpdateOperationsInput | string | null
@@ -25910,6 +25954,7 @@ export namespace Prisma {
     createdAt?: Date | string
     updatedAt?: Date | string
     ktpUrl?: string | null
+    kkUrl?: string | null
     busId?: number | null
     bookingCode?: string | null
     alamat_saat_ini?: string | null
@@ -26046,6 +26091,7 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     ktpUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    kkUrl?: NullableStringFieldUpdateOperationsInput | string | null
     bookingCode?: NullableStringFieldUpdateOperationsInput | string | null
     alamat_saat_ini?: NullableStringFieldUpdateOperationsInput | string | null
     hubungan?: NullableStringFieldUpdateOperationsInput | string | null
@@ -26075,6 +26121,7 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     ktpUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    kkUrl?: NullableStringFieldUpdateOperationsInput | string | null
     busId?: NullableIntFieldUpdateOperationsInput | number | null
     bookingCode?: NullableStringFieldUpdateOperationsInput | string | null
     alamat_saat_ini?: NullableStringFieldUpdateOperationsInput | string | null
@@ -26104,6 +26151,7 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     ktpUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    kkUrl?: NullableStringFieldUpdateOperationsInput | string | null
     busId?: NullableIntFieldUpdateOperationsInput | number | null
     bookingCode?: NullableStringFieldUpdateOperationsInput | string | null
     alamat_saat_ini?: NullableStringFieldUpdateOperationsInput | string | null
@@ -26427,6 +26475,7 @@ export namespace Prisma {
     createdAt?: Date | string
     updatedAt?: Date | string
     ktpUrl?: string | null
+    kkUrl?: string | null
     bookingCode?: string | null
     alamat_saat_ini?: string | null
     hubungan?: string | null
@@ -26471,6 +26520,7 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     ktpUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    kkUrl?: NullableStringFieldUpdateOperationsInput | string | null
     bookingCode?: NullableStringFieldUpdateOperationsInput | string | null
     alamat_saat_ini?: NullableStringFieldUpdateOperationsInput | string | null
     hubungan?: NullableStringFieldUpdateOperationsInput | string | null
@@ -26501,6 +26551,7 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     ktpUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    kkUrl?: NullableStringFieldUpdateOperationsInput | string | null
     bookingCode?: NullableStringFieldUpdateOperationsInput | string | null
     alamat_saat_ini?: NullableStringFieldUpdateOperationsInput | string | null
     hubungan?: NullableStringFieldUpdateOperationsInput | string | null
@@ -26530,6 +26581,7 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     ktpUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    kkUrl?: NullableStringFieldUpdateOperationsInput | string | null
     bookingCode?: NullableStringFieldUpdateOperationsInput | string | null
     alamat_saat_ini?: NullableStringFieldUpdateOperationsInput | string | null
     hubungan?: NullableStringFieldUpdateOperationsInput | string | null
@@ -26626,6 +26678,7 @@ export namespace Prisma {
     createdAt?: Date | string
     updatedAt?: Date | string
     ktpUrl?: string | null
+    kkUrl?: string | null
     busId?: number | null
     bookingCode?: string | null
     alamat_saat_ini?: string | null
@@ -26691,6 +26744,7 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     ktpUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    kkUrl?: NullableStringFieldUpdateOperationsInput | string | null
     bookingCode?: NullableStringFieldUpdateOperationsInput | string | null
     alamat_saat_ini?: NullableStringFieldUpdateOperationsInput | string | null
     hubungan?: NullableStringFieldUpdateOperationsInput | string | null
@@ -26721,6 +26775,7 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     ktpUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    kkUrl?: NullableStringFieldUpdateOperationsInput | string | null
     busId?: NullableIntFieldUpdateOperationsInput | number | null
     bookingCode?: NullableStringFieldUpdateOperationsInput | string | null
     alamat_saat_ini?: NullableStringFieldUpdateOperationsInput | string | null
@@ -26750,6 +26805,7 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     ktpUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    kkUrl?: NullableStringFieldUpdateOperationsInput | string | null
     busId?: NullableIntFieldUpdateOperationsInput | number | null
     bookingCode?: NullableStringFieldUpdateOperationsInput | string | null
     alamat_saat_ini?: NullableStringFieldUpdateOperationsInput | string | null

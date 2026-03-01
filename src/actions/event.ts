@@ -66,3 +66,14 @@ export async function getEventStats(eventId: number) {
         return [];
     }
 }
+
+export async function getEvents() {
+    try {
+        return await prisma.event.findMany({
+            orderBy: { id: 'desc' }
+        });
+    } catch (error) {
+        console.error("Error fetching all events:", error);
+        return [];
+    }
+}

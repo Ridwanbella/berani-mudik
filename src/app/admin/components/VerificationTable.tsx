@@ -1,407 +1,310 @@
-'use client';
-
 import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import {
-    Check, X, Eye, MapPin, Phone, Users, CreditCard,
-    Loader2, Info, ChevronDown, ChevronUp, ShieldCheck,
-    Clock, UserCheck, AlertTriangle
-} from 'lucide-react';
+import { Check, X, Eye, FileText, CheckCircle2, ShieldCheck, Phone, MapPin, Users, CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 
 type VerificationTableProps = {
     registrants: any[];
     loading: boolean;
     currentPage: number;
+    totalPages?: number;
     totalRegistrants: number;
     onApprove: (registrant: any) => void;
     onReject: (registrant: any) => void;
     onViewKtp: (registrant: any) => void;
+    onPageChange?: (page: number) => void;
 };
 
 export default function VerificationTable({
     registrants,
     loading,
     currentPage,
+    totalPages = 1,
     totalRegistrants,
     onApprove,
     onReject,
-    onViewKtp
+    onViewKtp,
+    onPageChange
 }: VerificationTableProps) {
-    const [expandedId, setExpandedId] = useState<string | null>(null);
-    const [hoveredId, setHoveredId] = useState<string | null>(null);
+    const [previewImage, setPreviewImage] = useState<{ url: string; title: string } | null>(null);
 
     const formatDate = (date: any) => {
         if (!date) return '-';
         return new Date(date).toLocaleDateString('id-ID', {
-            day: 'numeric', month: 'short', year: 'numeric'
+            day: '2-digit', month: 'short', year: 'numeric'
         });
     };
 
     const getInitials = (name: string) => name?.substring(0, 2).toUpperCase() || '??';
 
-    const getGenderColor = (gender: string) =>
-        gender === 'Laki-laki' ? 'text-blue-500 bg-blue-50' : 'text-pink-500 bg-pink-50';
-
-    // --- Loading State ---
     if (loading) {
         return (
-            <div className="space-y-3">
-                {Array.from({ length: 4 }).map((_, i) => (
-                    <div key={i} className="bg-white rounded-2xl border border-slate-100 p-5 animate-pulse">
-                        <div className="flex items-center gap-4">
-                            <div className="w-12 h-12 rounded-xl bg-slate-100 shrink-0" />
-                            <div className="flex-1 space-y-2">
-                                <div className="h-4 bg-slate-100 rounded w-1/3" />
-                                <div className="h-3 bg-slate-50 rounded w-1/4" />
-                            </div>
-                            <div className="flex gap-2">
-                                <div className="w-24 h-9 bg-slate-100 rounded-xl" />
-                                <div className="w-24 h-9 bg-slate-100 rounded-xl" />
-                            </div>
+            <div className="p-16 text-center">
+                <div className="space-y-4">
+                    {Array.from({ length: 5 }).map((_, i) => (
+                        <div key={i} className="flex gap-4 animate-pulse">
+                            <div className="w-8 h-8 bg-slate-100 rounded-lg"></div>
+                            <div className="w-24 h-8 bg-slate-100 rounded-lg"></div>
+                            <div className="flex-1 h-8 bg-slate-100 rounded-lg"></div>
+                            <div className="w-32 h-8 bg-slate-100 rounded-lg"></div>
                         </div>
-                    </div>
-                ))}
+                    ))}
+                </div>
             </div>
         );
     }
 
-    // --- Empty State ---
     if (registrants.length === 0) {
         return (
-            <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="bg-white rounded-2xl border border-slate-100 shadow-sm p-16 text-center"
-            >
+            <div className="p-16 text-center">
                 <div className="w-20 h-20 bg-green-50 rounded-3xl flex items-center justify-center mx-auto mb-5 border border-green-100">
-                    <ShieldCheck className="text-green-400" size={36} />
+                    <ShieldCheck className="text-green-500" size={36} />
                 </div>
                 <h3 className="text-xl font-black text-slate-900 tracking-tight mb-2">Semua Bersih! 🎉</h3>
                 <p className="text-slate-400 text-sm font-medium">Tidak ada pendaftar yang menunggu verifikasi saat ini.</p>
-            </motion.div>
+            </div>
         );
     }
 
     return (
-        <div className="space-y-3">
-            {/* Summary bar */}
-            <div className="flex items-center justify-between px-1">
-                <div className="flex items-center gap-2 text-xs text-slate-500 font-bold">
-                    <Clock size={14} className="text-amber-500" />
-                    <span><span className="text-slate-900 font-black">{totalRegistrants}</span> pendaftar menunggu verifikasi</span>
-                </div>
-                <div className="hidden sm:flex items-center gap-1.5 text-[10px] text-slate-400 font-bold uppercase tracking-widest">
-                    <Info size={12} className="text-blue-400" />
-                    Klik baris untuk detail
-                </div>
-            </div>
-
-            {/* Desktop Table */}
-            <div className="hidden lg:block bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
-                <table className="w-full">
+        <>
+            <div className="overflow-x-auto w-full">
+                <table className="w-full min-w-[1100px] border-collapse">
                     <thead>
-                        <tr className="bg-gradient-to-r from-slate-50 to-white border-b border-slate-100">
-                            {['#', 'Pendaftar Utama', 'Kontak', 'Tujuan', 'Anggota', 'KTP', 'Aksi'].map(h => (
-                                <th key={h} className="px-5 py-3.5 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                                    {h}
-                                </th>
-                            ))}
+                        <tr className="bg-slate-50/70 border-b border-slate-100">
+                            <th className="px-5 py-3.5 text-center text-[10px] font-black text-slate-400 uppercase tracking-widest w-12">No.</th>
+                            <th className="px-5 py-3.5 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest w-28">Booking</th>
+                            <th className="px-5 py-3.5 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest">Pemudik</th>
+                            <th className="px-5 py-3.5 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest w-40">Info Pribadi</th>
+                            <th className="px-5 py-3.5 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest w-32">Kontak</th>
+                            <th className="px-5 py-3.5 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest w-32">Tujuan</th>
+                            <th className="px-5 py-3.5 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest w-48">Keluarga</th>
+                            <th className="px-5 py-3.5 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest w-32">Berkas</th>
+                            <th className="px-5 py-3.5 text-center text-[10px] font-black text-slate-400 uppercase tracking-widest w-28">Aksi</th>
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-50">
-                        <AnimatePresence mode="popLayout">
-                            {registrants.map((row: any, index: number) => (
-                                <motion.tr
-                                    layout
-                                    key={row.id}
-                                    initial={{ opacity: 0, y: -8 }}
-                                    animate={{ opacity: 1, y: 0 }}
-                                    exit={{ opacity: 0, x: -30, transition: { duration: 0.2 } }}
-                                    transition={{ delay: index * 0.04 }}
-                                    onMouseEnter={() => setHoveredId(row.id)}
-                                    onMouseLeave={() => setHoveredId(null)}
-                                    className={`group transition-all duration-150 ${hoveredId === row.id ? 'bg-blue-50/40' : index % 2 === 0 ? 'bg-white' : 'bg-slate-50/30'}`}
-                                >
-                                    {/* No */}
-                                    <td className="px-5 py-4">
-                                        <div className="w-7 h-7 rounded-lg bg-slate-100 group-hover:bg-blue-100 flex items-center justify-center font-black text-xs text-slate-500 group-hover:text-blue-700 transition-all">
-                                            {(currentPage - 1) * 10 + index + 1}
+                        {registrants.map((row: any, index: number) => {
+                            const familyMembers = row.groupMembers || [];
+                            const rowNumber = (currentPage - 1) * 10 + index + 1;
+
+                            return (
+                                <tr key={row.id} className="group hover:bg-blue-50/30 transition-colors">
+                                    <td className="px-5 py-4 align-top text-center text-[11px] font-black text-slate-300">
+                                        {rowNumber}.
+                                    </td>
+
+                                    <td className="px-5 py-4 align-top">
+                                        <div className="flex flex-col gap-1 items-start">
+                                            <span className="inline-flex px-2 py-1 rounded-lg bg-slate-50 border border-slate-200 text-[10px] font-black text-slate-700 group-hover:bg-blue-600 group-hover:text-white group-hover:border-blue-600 transition-all font-mono">
+                                                {row.bookingCode || 'BM26-XXXX'}
+                                            </span>
+                                            <span className="text-[9px] text-slate-400 font-medium">Mudik Gratis Terpadu</span>
                                         </div>
                                     </td>
 
-                                    {/* Pendaftar Utama */}
-                                    <td className="px-5 py-4">
-                                        <div className="flex items-center gap-3">
-                                            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white flex items-center justify-center font-black text-sm shadow-sm shadow-blue-200 shrink-0">
+                                    <td className="px-5 py-4 align-top">
+                                        <div className="flex items-start gap-3">
+                                            <div className={`w-9 h-9 rounded-2xl flex items-center justify-center font-bold text-xs text-white shadow-sm shrink-0 ${row.jenisKelamin === 'Laki-laki' ? 'bg-blue-500' : 'bg-pink-500'}`}>
                                                 {getInitials(row.nama)}
                                             </div>
-                                            <div className="min-w-0">
-                                                <p className="text-sm font-black text-slate-900 truncate group-hover:text-blue-700 transition-colors uppercase">
-                                                    {row.nama}
-                                                </p>
-                                                <p className="text-[10px] text-slate-400 font-mono mt-0.5 flex items-center gap-1">
-                                                    <CreditCard size={9} />
-                                                    {row.nik}
-                                                </p>
-                                                <span className="inline-block text-[9px] font-mono font-bold text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded mt-0.5">
-                                                    {row.bookingCode || '-'}
+                                            <div className="flex flex-col min-w-[120px]">
+                                                <span className="text-xs font-black text-slate-900 group-hover:text-blue-700 transition-colors">{row.nama}</span>
+                                                <span className="text-[10px] text-slate-500 font-mono mt-0.5">NIK: {row.nik}</span>
+                                                <span className="text-[9px] font-bold text-slate-400 mt-1 uppercase">
+                                                    {row.jenisKelamin}
                                                 </span>
                                             </div>
                                         </div>
                                     </td>
 
-                                    {/* Kontak */}
-                                    <td className="px-5 py-4">
-                                        <div className="space-y-1">
-                                            <div className="flex items-center gap-1.5">
-                                                <div className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse shrink-0" />
-                                                <span className="text-xs font-bold text-green-700">{row.phone}</span>
-                                            </div>
-                                            <p className="text-[10px] text-slate-400 font-medium">
-                                                {row.tempat_lahir || '-'}, {formatDate(row.tanggal_lahir)}
-                                            </p>
-                                            <span className={`inline-block text-[10px] font-black px-2 py-0.5 rounded-full ${getGenderColor(row.jenisKelamin)}`}>
-                                                {row.jenisKelamin === 'Laki-laki' ? '♂ Laki-laki' : '♀ Perempuan'}
+                                    <td className="px-5 py-4 align-top">
+                                        <div className="flex flex-col min-w-[120px]">
+                                            <span className="text-[11px] font-black text-slate-700 uppercase tracking-wider">{row.tempat_lahir || '-'}</span>
+                                            <span className="text-[10px] font-bold text-slate-500 mb-2">{formatDate(row.tanggal_lahir)}</span>
+
+                                            <span className="text-[9px] font-black text-slate-400 uppercase tracking-wider">DOMISILI</span>
+                                            <span className="text-[11px] font-medium text-slate-700 line-clamp-2 leading-relaxed mt-0.5">{row.alamat_saat_ini || '-'}</span>
+                                        </div>
+                                    </td>
+
+                                    <td className="px-5 py-4 align-top">
+                                        <div className="flex flex-col items-start gap-1.5">
+                                            <span className="text-[11px] font-bold text-slate-700 flex items-center gap-1.5 min-w-[100px]">
+                                                <Phone size={12} className="text-slate-400" />
+                                                {row.phone}
                                             </span>
+                                            <a
+                                                href={`https://wa.me/${row.phone?.replace(/^0/, '62')}`}
+                                                target="_blank"
+                                                rel="noreferrer"
+                                                className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-green-50 text-green-700 border border-green-200 rounded-full text-[9px] font-black uppercase tracking-wider hover:bg-green-500 hover:text-white transition-colors group/wa"
+                                            >
+                                                <div className="w-1.5 h-1.5 rounded-full bg-green-500 group-hover/wa:bg-white" /> WhatsApp
+                                            </a>
                                         </div>
                                     </td>
 
-                                    {/* Tujuan */}
-                                    <td className="px-5 py-4">
-                                        <div className="flex items-center gap-1.5">
-                                            <MapPin size={13} className="text-red-500 shrink-0" />
-                                            <span className="text-xs font-bold text-slate-700 uppercase">{row.tujuan}</span>
-                                        </div>
-                                        {row.alamat_saat_ini && (
-                                            <p className="text-[10px] text-slate-400 mt-1 line-clamp-1 max-w-[140px] italic">
-                                                {row.alamat_saat_ini}
-                                            </p>
-                                        )}
-                                    </td>
-
-                                    {/* Anggota Keluarga */}
-                                    <td className="px-5 py-4">
-                                        <div className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl font-black text-xs ${(row.passengerCount || 1) > 1 ? 'bg-purple-50 text-purple-700 border border-purple-100' : 'bg-slate-100 text-slate-500'}`}>
-                                            <Users size={12} />
-                                            {row.passengerCount || 1} Orang
+                                    <td className="px-5 py-4 align-top">
+                                        <div className="flex items-center gap-1.5 min-w-[100px]">
+                                            <MapPin size={12} className="text-blue-500 shrink-0" />
+                                            <span className="text-[11px] font-black text-slate-700">{row.tujuan}</span>
                                         </div>
                                     </td>
 
-                                    {/* KTP Preview */}
-                                    <td className="px-5 py-4">
-                                        <button
-                                            onClick={() => onViewKtp(row)}
-                                            className="relative w-12 h-8 rounded-lg bg-slate-800 overflow-hidden ring-1 ring-slate-200 hover:ring-blue-500 hover:scale-105 transition-all shadow-sm group/ktp"
-                                            title="Lihat KTP"
-                                        >
-                                            {row.ktpUrl ? (
-                                                <img src={row.ktpUrl} alt="KTP" className="w-full h-full object-cover opacity-70 group-hover/ktp:opacity-100 transition-opacity" />
-                                            ) : (
-                                                <div className="w-full h-full flex items-center justify-center">
-                                                    <Eye size={12} className="text-slate-400" />
+                                    <td className="px-5 py-4 align-top">
+                                        <div className="flex flex-col gap-3 items-start">
+                                            {/* Total count */}
+                                            <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl group-hover:bg-white transition-colors">
+                                                <Users size={12} className="text-slate-400" />
+                                                <span className="text-[10px] font-black text-slate-600 uppercase tracking-wider">{familyMembers.length} Anggota</span>
+                                            </div>
+                                            {/* Member list */}
+                                            {familyMembers.length === 0 ? (
+                                                <span className="text-[11px] text-slate-400 font-bold italic mix-blend-multiply">--Kosong--</span>
+                                            ) : familyMembers.map((fam: any, fi: number) => (
+                                                <div key={fi} className="flex items-start gap-2.5 p-2 rounded-xl bg-slate-50/50 group-hover:bg-white border border-transparent group-hover:border-slate-100 transition-colors w-full">
+                                                    {/* Avatar */}
+                                                    <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-[11px] text-white shadow-sm shrink-0 ${fam.jenisKelamin === 'Laki-laki' ? 'bg-blue-400' : 'bg-pink-400'}`}>
+                                                        {fam.nama?.substring(0, 2).toUpperCase()}
+                                                    </div>
+                                                    {/* Info */}
+                                                    <div className="flex flex-col min-w-0">
+                                                        <span className="text-[11px] font-black text-slate-900 group-hover:text-blue-700 transition-colors truncate max-w-[130px]" title={fam.nama}>{fam.nama}</span>
+                                                        <span className="text-[10px] text-slate-400 font-mono mt-0.5">NIK: {fam.nik}</span>
+                                                        <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
+                                                            <span className="text-[9px] font-black uppercase text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">
+                                                                {fam.jenisKelamin}
+                                                            </span>
+                                                            <span className="text-[9px] font-bold uppercase text-purple-600 bg-purple-50 px-1.5 py-0.5 rounded border border-purple-100">
+                                                                {fam.hubungan || 'Keluarga'}
+                                                            </span>
+                                                        </div>
+                                                    </div>
                                                 </div>
-                                            )}
-                                        </button>
-                                    </td>
-
-                                    {/* Aksi */}
-                                    <td className="px-5 py-4">
-                                        <div className="flex items-center gap-2">
-                                            <motion.button
-                                                whileHover={{ scale: 1.05 }}
-                                                whileTap={{ scale: 0.95 }}
-                                                onClick={() => onApprove(row)}
-                                                className="flex items-center gap-1.5 px-3 py-2 bg-green-600 hover:bg-green-700 text-white text-xs font-black rounded-xl transition-all shadow-sm shadow-green-200"
-                                                title="Setujui"
-                                            >
-                                                <Check size={13} strokeWidth={3} />
-                                                <span className="hidden xl:inline">Setujui</span>
-                                            </motion.button>
-                                            <motion.button
-                                                whileHover={{ scale: 1.05 }}
-                                                whileTap={{ scale: 0.95 }}
-                                                onClick={() => onReject(row)}
-                                                className="flex items-center gap-1.5 px-3 py-2 bg-red-50 hover:bg-red-600 text-red-600 hover:text-white text-xs font-black rounded-xl transition-all border border-red-100 hover:border-red-600"
-                                                title="Tolak"
-                                            >
-                                                <X size={13} strokeWidth={3} />
-                                                <span className="hidden xl:inline">Tolak</span>
-                                            </motion.button>
+                                            ))}
                                         </div>
                                     </td>
-                                </motion.tr>
-                            ))}
-                        </AnimatePresence>
+
+                                    <td className="px-5 py-4 align-top w-[180px]">
+                                        <div className="flex flex-col gap-2 relative">
+                                            <button
+                                                onClick={() => setPreviewImage({ url: row.ktpUrl, title: `KTP Utama - ${row.nama}` })}
+                                                className="w-full flex items-center justify-between gap-2 px-3 py-2 bg-slate-50 border border-slate-200 hover:border-blue-500 hover:bg-blue-50 hover:text-blue-700 text-slate-600 rounded-xl text-[10px] font-black uppercase transition-all whitespace-nowrap group/btn shadow-sm"
+                                            >
+                                                <span className="flex items-center gap-1.5"><Eye size={12} className="text-blue-500 group-hover/btn:text-blue-600" /> KTP Utama</span>
+                                            </button>
+
+                                            <button
+                                                onClick={() => row.kkUrl && setPreviewImage({ url: row.kkUrl, title: `Kartu Keluarga - ${row.nama}` })}
+                                                className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl text-[10px] font-black uppercase transition-all whitespace-nowrap border shadow-sm ${row.kkUrl ? 'bg-slate-50 border-slate-200 hover:border-indigo-500 hover:bg-indigo-50 hover:text-indigo-700 text-slate-600 group/btn' : 'bg-slate-50/50 border-dashed border-slate-200 text-slate-400 cursor-not-allowed'}`}
+                                                disabled={!row.kkUrl}
+                                            >
+                                                <FileText size={12} className={row.kkUrl ? "text-indigo-500 group-hover/btn:text-indigo-600" : "text-slate-300"} />
+                                                KK {row.kkUrl ? '' : '(Kosong)'}
+                                            </button>
+
+                                            {familyMembers.map((fam: any, fi: number) => (
+                                                <button
+                                                    key={`fam-${fi}`}
+                                                    onClick={() => fam.ktpUrl && setPreviewImage({ url: fam.ktpUrl, title: `KTP Anggota - ${fam.nama}` })}
+                                                    className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-[10px] font-black uppercase transition-all whitespace-nowrap border shadow-sm ${fam.ktpUrl ? 'bg-slate-50 border-slate-200 hover:border-purple-500 hover:bg-purple-50 hover:text-purple-700 text-slate-600 group/btn' : 'bg-slate-50/50 border-dashed border-slate-200 text-slate-400 cursor-not-allowed'}`}
+                                                    disabled={!fam.ktpUrl}
+                                                >
+                                                    <span className="flex items-center gap-1.5"><Eye size={12} className={fam.ktpUrl ? "text-purple-500 group-hover/btn:text-purple-600" : "text-slate-300"} /> KTP {fam.nama?.split(' ')[0]}</span>
+                                                    {!fam.ktpUrl && <span className="text-[8px] italic text-slate-400">- Kosong</span>}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </td>
+
+                                    <td className="px-5 py-4 align-top text-center w-[120px]">
+                                        <div className="flex flex-col gap-2">
+                                            <button
+                                                onClick={() => onApprove(row)}
+                                                className="w-full flex items-center justify-center gap-1.5 py-2.5 bg-green-50 text-green-700 border border-green-200 hover:bg-green-500 hover:text-white rounded-xl text-[10px] font-black uppercase tracking-wider transition-all shadow-sm"
+                                            >
+                                                <Check size={14} strokeWidth={3} /> SETUJUI
+                                            </button>
+                                            <button
+                                                onClick={() => onReject(row)}
+                                                className="w-full flex items-center justify-center gap-1.5 py-2.5 bg-white hover:bg-red-50 hover:bg-red-50 text-red-600 border border-slate-200 hover:border-red-200 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all shadow-sm"
+                                            >
+                                                <X size={14} strokeWidth={3} /> TOLAK
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            );
+                        })}
                     </tbody>
                 </table>
+            </div>
 
-                {/* Table Footer */}
-                <div className="px-5 py-3 bg-slate-50/50 border-t border-slate-100 flex items-center justify-between">
-                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2">
-                        <UserCheck size={13} className="text-blue-500" />
-                        Verifikasi pendaftar utama — anggota keluarga otomatis ikut
-                    </p>
-                    <p className="text-[10px] text-slate-400 font-bold hidden sm:block">
-                        {totalRegistrants} antrian
-                    </p>
+            {/* ── PAGINATION ── */}
+            <div className="p-4 sm:p-5 border-t border-slate-100 bg-slate-50/30 flex items-center justify-between">
+                <span className="text-[10px] font-black text-slate-400 uppercase tracking-[0.15em]">
+                    Hal. {currentPage} / {totalPages || 1}
+                    <span className="ml-2 text-slate-300">({totalRegistrants} total)</span>
+                </span>
+                <div className="flex gap-2">
+                    <button
+                        disabled={currentPage <= 1 || loading}
+                        onClick={() => onPageChange && onPageChange(currentPage - 1)}
+                        className="p-2 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 disabled:opacity-30 transition-all shadow-sm"
+                    >
+                        <ChevronLeft size={18} />
+                    </button>
+                    {/* Page numbers */}
+                    {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                        const pageNum = Math.max(1, Math.min(currentPage - 2, totalPages - 4)) + i;
+                        if (pageNum > totalPages || pageNum < 1) return null;
+                        return (
+                            <button
+                                key={pageNum}
+                                onClick={() => onPageChange && onPageChange(pageNum)}
+                                disabled={loading}
+                                className={`w-9 h-9 rounded-xl text-xs font-black transition-all ${pageNum === currentPage ? 'bg-slate-900 text-white shadow-md' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'}`}
+                            >
+                                {pageNum}
+                            </button>
+                        );
+                    })}
+                    <button
+                        disabled={currentPage >= totalPages || loading}
+                        onClick={() => onPageChange && onPageChange(currentPage + 1)}
+                        className="p-2 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 disabled:opacity-30 transition-all shadow-sm"
+                    >
+                        <ChevronRight size={18} />
+                    </button>
                 </div>
             </div>
 
-            {/* Mobile Card View */}
-            <div className="lg:hidden space-y-3">
-                <AnimatePresence>
-                    {registrants.map((row: any, index: number) => {
-                        const isExpanded = expandedId === row.id;
-                        const familyCount = (row.passengerCount || 1) - 1;
-
-                        return (
-                            <motion.div
-                                key={row.id}
-                                layout
-                                initial={{ opacity: 0, y: 10 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                exit={{ opacity: 0, x: -20 }}
-                                transition={{ delay: index * 0.05 }}
-                                className={`bg-white rounded-2xl border shadow-sm overflow-hidden transition-all ${isExpanded ? 'border-blue-200 shadow-blue-100/50' : 'border-slate-100'}`}
-                            >
-                                {/* Card Header — always visible */}
-                                <div
-                                    className="p-4 cursor-pointer"
-                                    onClick={() => setExpandedId(isExpanded ? null : row.id)}
-                                >
-                                    <div className="flex items-start gap-3">
-                                        {/* Avatar */}
-                                        <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white flex items-center justify-center font-black text-base shadow-sm shrink-0">
-                                            {getInitials(row.nama)}
-                                        </div>
-
-                                        {/* Info */}
-                                        <div className="flex-1 min-w-0">
-                                            <div className="flex items-start justify-between gap-2">
-                                                <div className="min-w-0">
-                                                    <p className="font-black text-slate-900 text-sm truncate uppercase">{row.nama}</p>
-                                                    <p className="text-[10px] text-slate-400 font-mono">{row.nik}</p>
-                                                </div>
-                                                <div className="flex items-center gap-1.5 shrink-0">
-                                                    {familyCount > 0 && (
-                                                        <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-100 flex items-center gap-1">
-                                                            <Users size={9} />+{familyCount}
-                                                        </span>
-                                                    )}
-                                                    {isExpanded
-                                                        ? <ChevronUp size={16} className="text-blue-500" />
-                                                        : <ChevronDown size={16} className="text-slate-400" />
-                                                    }
-                                                </div>
-                                            </div>
-
-                                            {/* Quick info row */}
-                                            <div className="flex items-center gap-3 mt-2 flex-wrap">
-                                                <span className="text-[9px] font-mono font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded">
-                                                    {row.bookingCode}
-                                                </span>
-                                                <span className="flex items-center gap-1 text-[10px] font-bold text-red-600">
-                                                    <MapPin size={9} />{row.tujuan}
-                                                </span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {/* Expanded Detail */}
-                                <AnimatePresence>
-                                    {isExpanded && (
-                                        <motion.div
-                                            initial={{ height: 0, opacity: 0 }}
-                                            animate={{ height: 'auto', opacity: 1 }}
-                                            exit={{ height: 0, opacity: 0 }}
-                                            transition={{ duration: 0.2 }}
-                                            className="overflow-hidden"
-                                        >
-                                            <div className="px-4 pb-4 space-y-3 border-t border-slate-100 pt-3">
-                                                {/* Detail grid */}
-                                                <div className="grid grid-cols-2 gap-2">
-                                                    <div className="bg-slate-50 rounded-xl p-3">
-                                                        <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1">Kontak</p>
-                                                        <p className="text-xs font-bold text-green-700 flex items-center gap-1">
-                                                            <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse inline-block" />
-                                                            {row.phone}
-                                                        </p>
-                                                    </div>
-                                                    <div className="bg-slate-50 rounded-xl p-3">
-                                                        <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1">Gender</p>
-                                                        <p className={`text-xs font-black ${row.jenisKelamin === 'Laki-laki' ? 'text-blue-600' : 'text-pink-600'}`}>
-                                                            {row.jenisKelamin === 'Laki-laki' ? '♂ Laki-laki' : '♀ Perempuan'}
-                                                        </p>
-                                                    </div>
-                                                    <div className="bg-slate-50 rounded-xl p-3">
-                                                        <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1">TTL</p>
-                                                        <p className="text-xs font-bold text-slate-700">
-                                                            {row.tempat_lahir || '-'}, {formatDate(row.tanggal_lahir)}
-                                                        </p>
-                                                    </div>
-                                                    <div className="bg-slate-50 rounded-xl p-3">
-                                                        <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1">Total Rombongan</p>
-                                                        <p className="text-xs font-black text-purple-700 flex items-center gap-1">
-                                                            <Users size={11} />{row.passengerCount || 1} Orang
-                                                        </p>
-                                                    </div>
-                                                </div>
-
-                                                {/* KTP Preview */}
-                                                <button
-                                                    onClick={() => onViewKtp(row)}
-                                                    className="w-full h-20 bg-slate-800 rounded-xl overflow-hidden relative group/ktp border border-slate-200 hover:border-blue-400 transition-all"
-                                                >
-                                                    {row.ktpUrl ? (
-                                                        <img src={row.ktpUrl} alt="KTP" className="w-full h-full object-cover opacity-70 group-hover/ktp:opacity-90 transition-opacity" />
-                                                    ) : (
-                                                        <div className="w-full h-full flex flex-col items-center justify-center gap-1">
-                                                            <Eye size={20} className="text-slate-400" />
-                                                            <p className="text-[10px] text-slate-400 font-bold">Lihat KTP</p>
-                                                        </div>
-                                                    )}
-                                                    <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent flex items-end p-2">
-                                                        <span className="text-[9px] text-white font-bold uppercase tracking-widest">Tap untuk perbesar</span>
-                                                    </div>
-                                                </button>
-
-                                                {/* Action Buttons */}
-                                                <div className="grid grid-cols-2 gap-2 pt-1">
-                                                    <motion.button
-                                                        whileTap={{ scale: 0.97 }}
-                                                        onClick={() => onApprove(row)}
-                                                        className="py-3 bg-green-600 hover:bg-green-700 text-white font-black rounded-xl text-sm transition-all flex items-center justify-center gap-2 shadow-sm shadow-green-200"
-                                                    >
-                                                        <Check size={16} strokeWidth={3} />
-                                                        Setujui
-                                                    </motion.button>
-                                                    <motion.button
-                                                        whileTap={{ scale: 0.97 }}
-                                                        onClick={() => onReject(row)}
-                                                        className="py-3 bg-red-50 hover:bg-red-600 text-red-600 hover:text-white font-black rounded-xl text-sm transition-all flex items-center justify-center gap-2 border border-red-200 hover:border-red-600"
-                                                    >
-                                                        <X size={16} strokeWidth={3} />
-                                                        Tolak
-                                                    </motion.button>
-                                                </div>
-
-                                                {/* Info note */}
-                                                <div className="flex items-center gap-2 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2">
-                                                    <AlertTriangle size={12} className="text-amber-500 shrink-0" />
-                                                    <p className="text-[10px] text-amber-700 font-bold leading-tight">
-                                                        Verifikasi ini berlaku untuk seluruh {row.passengerCount || 1} anggota rombongan.
-                                                    </p>
-                                                </div>
-                                            </div>
-                                        </motion.div>
-                                    )}
-                                </AnimatePresence>
-                            </motion.div>
-                        );
-                    })}
-                </AnimatePresence>
-            </div>
-        </div>
+            {/* Simple Image Lightbox Modal */}
+            {
+                previewImage && (
+                    <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
+                        <div className="absolute inset-0 bg-slate-900/80 backdrop-blur-sm" onClick={() => setPreviewImage(null)} />
+                        <div className="relative bg-white rounded-2xl p-2 w-full max-w-4xl shadow-2xl flex flex-col max-h-[90vh]">
+                            <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 shrink-0">
+                                <h3 className="text-sm font-black text-slate-900 uppercase tracking-wide">{previewImage.title}</h3>
+                                <button onClick={() => setPreviewImage(null)} className="p-1.5 text-slate-400 hover:bg-slate-100 hover:text-red-500 rounded-lg transition-colors">
+                                    <X size={20} />
+                                </button>
+                            </div>
+                            <div className="relative flex-1 bg-slate-100 rounded-b-xl overflow-auto flex justify-center items-center min-h-[300px] p-4">
+                                {previewImage.url ? (
+                                    previewImage.url.toLowerCase().endsWith('.pdf') ? (
+                                        <iframe src={`${previewImage.url}#toolbar=0`} className="w-full h-[70vh] rounded-lg bg-white" />
+                                    ) : (
+                                        <img src={previewImage.url} alt="Preview" className="max-w-full max-h-[75vh] object-contain rounded-lg shadow-sm" />
+                                    )
+                                ) : (
+                                    <p className="text-slate-400 font-medium text-sm">Dokumen tidak dapat dimuat.</p>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+                )
+            }
+        </>
     );
 }

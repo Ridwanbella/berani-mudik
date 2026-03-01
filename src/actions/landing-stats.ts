@@ -20,7 +20,8 @@ export async function getLandingStats() {
                 eventYear: new Date().getFullYear(),
                 registrationStart: null,
                 registrationEnd: null,
-                departureDate: null
+                departureDate: null,
+                destinationsStats: []
             };
         }
 
@@ -47,11 +48,32 @@ export async function getLandingStats() {
             }
         });
 
+        const destinationsStats = await prisma.registrant.groupBy({
+            by: ['tujuan'],
+            _count: {
+                tujuan: true,
+            },
+            where: {
+                eventId: activeEvent.id,
+            },
+            orderBy: {
+                _count: {
+                    tujuan: 'desc'
+                }
+            }
+        });
+
+        const formattedDestinations = destinationsStats.map((stat) => ({
+            name: stat.tujuan,
+            count: stat._count.tujuan
+        }));
+
         return {
             totalQuota,
             totalRegistered,
             remainingQuota: Math.max(0, totalQuota - totalUsed),
             totalVerified,
+            destinationsStats: formattedDestinations,
             eventName: activeEvent.name,
             eventYear: activeEvent.startDate.getFullYear(),
             registrationStart: activeEvent.startDate,
@@ -65,6 +87,7 @@ export async function getLandingStats() {
             totalRegistered: 0,
             remainingQuota: 0,
             totalVerified: 0,
+            destinationsStats: [],
             eventName: 'Error',
             eventYear: new Date().getFullYear(),
             registrationStart: null,

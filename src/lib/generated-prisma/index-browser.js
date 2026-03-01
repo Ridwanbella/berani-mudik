@@ -218,6 +218,7 @@ exports.Prisma.RegistrantScalarFieldEnum = {
   createdAt: 'createdAt',
   updatedAt: 'updatedAt',
   ktpUrl: 'ktpUrl',
+  kkUrl: 'kkUrl',
   busId: 'busId',
   bookingCode: 'bookingCode',
   alamat_saat_ini: 'alamat_saat_ini',

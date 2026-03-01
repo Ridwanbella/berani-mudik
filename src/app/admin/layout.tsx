@@ -7,6 +7,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import Loading from './loading';
 import { checkAuth, logoutAdmin } from '@/actions/auth';
+import { ToastProvider } from './components/ToastProvider';
 
 // 🌐 Global Loading Context for Database Sync
 const LoadingContext = createContext({
@@ -80,51 +81,53 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     }
 
     return (
-        <LoadingContext.Provider value={{ setIsLoading: setIsDataLoading }}>
-            <div className="flex h-screen bg-[#fcfcfd] overflow-hidden font-sans">
-                {/* 🚌 DATABASE-SYNCED LAZY LOAD */}
-                <AnimatePresence>
-                    {(isTransitioning || isDataLoading) && (
-                        <motion.div
-                            initial={{ opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            exit={{ opacity: 0 }}
-                            className="fixed inset-0 z-[99999]"
-                        >
-                            <Loading />
-                        </motion.div>
-                    )}
-                </AnimatePresence>
+        <ToastProvider>
+            <LoadingContext.Provider value={{ setIsLoading: setIsDataLoading }}>
+                <div className="flex h-screen bg-[#fcfcfd] overflow-hidden font-sans">
+                    {/* 🚌 DATABASE-SYNCED LAZY LOAD */}
+                    <AnimatePresence>
+                        {(isTransitioning || isDataLoading) && (
+                            <motion.div
+                                initial={{ opacity: 0 }}
+                                animate={{ opacity: 1 }}
+                                exit={{ opacity: 0 }}
+                                className="fixed inset-0 z-[99999]"
+                            >
+                                <Loading />
+                            </motion.div>
+                        )}
+                    </AnimatePresence>
 
-                <AdminSidebar
-                    isOpen={isSidebarOpen}
-                    onClose={() => setIsSidebarOpen(false)}
-                    onLogout={handleLogout}
-                />
-
-                <main className="flex-1 flex flex-col min-w-0 h-full overflow-hidden relative border-l border-slate-100/50">
-                    <AdminHeader
-                        title={getPageTitle()}
-                        onToggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
+                    <AdminSidebar
+                        isOpen={isSidebarOpen}
+                        onClose={() => setIsSidebarOpen(false)}
                         onLogout={handleLogout}
                     />
 
-                    <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-6 no-scrollbar scroll-smooth relative">
-                        <AnimatePresence mode="wait">
-                            <motion.div
-                                key={pathname}
-                                initial={{ opacity: 0, y: 10 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                exit={{ opacity: 0, y: -10 }}
-                                transition={{ duration: 0.3, ease: 'easeOut' }}
-                                className="max-w-[1400px] mx-auto w-full"
-                            >
-                                {children}
-                            </motion.div>
-                        </AnimatePresence>
-                    </div>
-                </main>
-            </div>
-        </LoadingContext.Provider>
+                    <main className="flex-1 flex flex-col min-w-0 h-full overflow-hidden relative border-l border-slate-100/50">
+                        <AdminHeader
+                            title={getPageTitle()}
+                            onToggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
+                            onLogout={handleLogout}
+                        />
+
+                        <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-6 no-scrollbar scroll-smooth relative">
+                            <AnimatePresence mode="wait">
+                                <motion.div
+                                    key={pathname}
+                                    initial={{ opacity: 0, y: 10 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    exit={{ opacity: 0, y: -10 }}
+                                    transition={{ duration: 0.3, ease: 'easeOut' }}
+                                    className="max-w-[1400px] mx-auto w-full"
+                                >
+                                    {children}
+                                </motion.div>
+                            </AnimatePresence>
+                        </div>
+                    </main>
+                </div>
+            </LoadingContext.Provider>
+        </ToastProvider>
     );
 }

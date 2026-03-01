@@ -181,6 +181,7 @@ model Registrant {
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
   ktpUrl          String?
+  kkUrl           String?
   busId           Int?
   bookingCode     String?
   alamat_saat_ini String?

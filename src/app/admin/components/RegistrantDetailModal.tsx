@@ -244,49 +244,54 @@ export default function RegistrantDetailModal({ registrantId, onClose }: Registr
                             {data.main.status === 'Approved' && (
                                 <div className="space-y-4">
                                     <div className="flex items-center gap-3 pb-3 border-b-2 border-slate-100">
-                                        <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-green-500 to-green-600 text-white flex items-center justify-center shadow-sm">
+                                        <div className="w-9 h-9 flex items-center justify-center bg-[#05c46b] text-white rounded-[14px]">
                                             <Bus size={18} strokeWidth={2.5} />
                                         </div>
-                                        <h4 className="text-base font-black text-slate-900 uppercase tracking-wide">Data Perjalanan</h4>
+                                        <h4 className="text-xl font-black text-[#1e272e] uppercase tracking-wide">Data Perjalanan</h4>
                                     </div>
 
-                                    <div className="bg-gradient-to-br from-green-50 to-emerald-50/50 p-6 rounded-2xl border border-green-200">
-                                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+                                    <div className="bg-[#f4fcf6] border border-[#d1f2dd] px-8 py-6 rounded-3xl mt-4">
+                                        <div className="flex flex-col md:flex-row gap-6 md:gap-8 justify-between">
                                             {/* Armada / Bus */}
-                                            <div className="space-y-1.5">
-                                                <p className="text-[10px] font-black text-green-600 uppercase tracking-wider flex items-center gap-1.5">
-                                                    <Bus size={10} />
-                                                    Armada / PO
+                                            <div className="space-y-2 flex-1 group">
+                                                <p className="text-[10px] font-black text-[#05c46b] uppercase tracking-widest flex items-center gap-1.5">
+                                                    <Bus size={12} className="opacity-70 group-hover:opacity-100 transition-opacity" />
+                                                    ARMADA / PO
                                                 </p>
-                                                <p className="font-bold text-slate-900">
-                                                    {data.main.armada?.name || data.main.bus?.name || '-'}
+                                                <p className="text-xl font-black text-slate-900 tracking-tight">
+                                                    {data.main.armada?.name || data.main.bus?.Armada?.name || data.main.bus?.name || '-'}
                                                 </p>
-                                                {data.main.armada && data.main.bus && (
-                                                    <p className="text-[9px] text-slate-400 font-bold italic">Bus: {data.main.bus.name}</p>
-                                                )}
                                             </div>
 
                                             {/* Plat Nomor */}
-                                            <div className="space-y-1.5">
-                                                <p className="text-[10px] font-black text-green-600 uppercase tracking-wider">Plat Nomor</p>
-                                                <p className="font-mono font-bold text-slate-900">{data.main.bus?.nopol || '-'}</p>
+                                            <div className="space-y-2 flex-1 group">
+                                                <p className="text-[10px] font-black text-[#05c46b] uppercase tracking-widest">
+                                                    PLAT NOMOR
+                                                </p>
+                                                <p className="text-lg font-black font-mono tracking-widest text-[#2f3542]">
+                                                    {data.main.bus?.nopol || '-'}
+                                                </p>
                                             </div>
 
                                             {/* Nomor Kursi */}
-                                            <div className="space-y-1.5">
-                                                <p className="text-[10px] font-black text-green-600 uppercase tracking-wider">Nomor Kursi</p>
-                                                <p className="font-black text-2xl text-green-700">
+                                            <div className="space-y-2 flex-1 group border-l-0 md:border-l border-[#d1f2dd] md:pl-6">
+                                                <p className="text-[10px] font-black text-[#05c46b] uppercase tracking-widest">
+                                                    NOMOR KURSI
+                                                </p>
+                                                <p className="font-black text-3xl leading-none text-[#05c46b] tracking-tighter">
                                                     {data.main.seatNumber ? `#${data.main.seatNumber}` : '-'}
                                                 </p>
                                             </div>
 
                                             {/* Tanggal Keberangkatan */}
-                                            <div className="space-y-1.5">
-                                                <p className="text-[10px] font-black text-green-600 uppercase tracking-wider flex items-center gap-1.5">
-                                                    <Calendar size={10} />
-                                                    Tanggal Keberangkatan
+                                            <div className="space-y-2 flex-1 group">
+                                                <p className="text-[10px] font-black text-[#05c46b] uppercase tracking-widest flex items-center gap-1.5">
+                                                    <Calendar size={12} className="opacity-70 group-hover:opacity-100 transition-opacity" />
+                                                    TANGGAL KEBERANGKATAN
                                                 </p>
-                                                <p className="font-bold text-slate-900">{data.main.bus?.tanggal_berangkat ? formatDate(data.main.bus.tanggal_berangkat) : '-'}</p>
+                                                <p className="text-base font-black text-slate-900">
+                                                    {data.main.event?.departureDate ? formatDate(data.main.event.departureDate) : '-'}
+                                                </p>
                                             </div>
                                         </div>
                                     </div>

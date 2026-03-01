@@ -2,23 +2,10 @@
 
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Save, AlertCircle, Calendar, MapPin, User, Phone, Home, Plus, Trash2, Users, Loader2, Activity, Info, CreditCard } from 'lucide-react';
+import { X, Save, AlertCircle, Calendar, MapPin, User, Phone, Home, Plus, Trash2, Users, Loader2, Activity, Info, CreditCard, FileText, Image as ImageIcon, Upload } from 'lucide-react';
 import { createRegistrantAdmin, updateRegistrantAdmin, getRegistrantDetail } from '@/actions/dashboard';
-
-const DESTINATIONS = [
-    'Kabupaten Donggala',
-    'Kabupaten Sigi',
-    'Kabupaten Parigi Moutong',
-    'Kabupaten Poso',
-    'Kabupaten Tojo Una-Una',
-    'Kabupaten Toli-Toli',
-    'Kabupaten Buol',
-    'Kabupaten Banggai',
-    'Kabupaten Banggai Laut',
-    'Kabupaten Banggai Kepulauan',
-    'Kabupaten Morowali',
-    'Kabupaten Morowali Utara'
-];
+import { getLocations } from '@/actions/route';
+import { useToast } from './ToastProvider';
 
 type RegistrantFormModalProps = {
     registrant?: any;
@@ -27,27 +14,41 @@ type RegistrantFormModalProps = {
 };
 
 export default function RegistrantFormModal({ registrant, onClose, onSuccess }: RegistrantFormModalProps) {
+    const toast = useToast();
     const isEdit = !!registrant;
     const [isLoading, setIsLoading] = useState(false);
-    const [isFetching, setIsFetching] = useState(isEdit);
+    const [isFetching, setIsFetching] = useState(true); // Always true initially to fetch locations
     const [error, setError] = useState<string | null>(null);
     const [passengers, setPassengers] = useState<any[]>([]);
+    const [locations, setLocations] = useState<any[]>([]);
 
-    // State for main registrant fields (to handle uncontrolled/controlled mix for pre-fill)
+    // State for main registrant fields
     const [mainData, setMainData] = useState<any>(registrant || {});
 
     useEffect(() => {
-        if (isEdit && registrant.id) {
-            const fetchFullDetail = async () => {
-                const res = await getRegistrantDetail(registrant.id);
-                if (res) {
-                    setMainData(res.main);
-                    setPassengers(res.family || []);
+        const fetchInitialData = async () => {
+            setIsFetching(true);
+            try {
+                // Fetch active locations
+                const locs = await getLocations();
+                setLocations(locs);
+
+                // Fetch full detail if editing
+                if (isEdit && registrant.id) {
+                    const res = await getRegistrantDetail(registrant.id);
+                    if (res) {
+                        setMainData(res.main);
+                        setPassengers(res.family || []);
+                    }
                 }
+            } catch (err) {
+                console.error("Failed to load modal data:", err);
+            } finally {
                 setIsFetching(false);
-            };
-            fetchFullDetail();
-        }
+            }
+        };
+
+        fetchInitialData();
     }, [isEdit, registrant?.id]);
 
     const formatDate = (date: any) => {
@@ -96,12 +97,18 @@ export default function RegistrantFormModal({ registrant, onClose, onSuccess }: 
             }
 
             if (res.success) {
+                toast.success(
+                    isEdit ? 'Data Berhasil Diperbarui' : 'Pendaftar Berhasil Ditambahkan',
+                    isEdit ? `Data ${mainData.nama} berhasil disimpan.` : 'Pendaftar baru berhasil didaftarkan oleh admin.'
+                );
                 onSuccess();
             } else {
                 setError(res.message || 'Terjadi kesalahan.');
+                toast.error('Gagal Menyimpan', res.message || 'Terjadi kesalahan.');
             }
         } catch (err) {
             setError('Gagal memproses data.');
+            toast.error('Kesalahan Sistem', 'Gagal memproses data.');
         } finally {
             setIsLoading(false);
         }
@@ -116,21 +123,23 @@ export default function RegistrantFormModal({ registrant, onClose, onSuccess }: 
                 className="bg-white rounded-[40px] w-full max-w-4xl shadow-2xl overflow-hidden relative z-10 flex flex-col max-h-[90vh]"
             >
                 {/* Header */}
-                <div className="px-10 py-7 border-b border-slate-100 flex justify-between items-center bg-gradient-to-r from-slate-50 to-white">
-                    <div>
-                        <div className="flex items-center gap-3">
-                            <div className={`p-2 rounded-xl ${isEdit ? 'bg-indigo-50 text-indigo-600' : 'bg-blue-50 text-blue-600'}`}>
-                                <User size={20} strokeWidth={2.5} />
-                            </div>
-                            <h3 className="font-black text-2xl text-slate-900 tracking-tight">
+                <div className="pb-4 border-b border-slate-100 bg-gradient-to-r from-blue-50/50 to-transparent p-6 rounded-t-[40px] flex justify-between items-center relative overflow-hidden">
+                    <div className="relative z-10 flex items-center gap-3">
+                        <div className={`w-10 h-10 rounded-xl flex items-center justify-center shadow-sm ${isEdit ? 'bg-indigo-600' : 'bg-blue-600'}`}>
+                            <User size={20} className="text-white" />
+                        </div>
+                        <div>
+                            <h3 className="font-bold text-lg text-slate-900 tracking-tight">
                                 {isEdit ? 'Koreksi Data Pemudik' : 'Pendaftaran Baru (Admin)'}
                             </h3>
+                            <p className="text-[10px] text-slate-500 mt-0.5">Berani Mudik SULTENG 2026</p>
                         </div>
-                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.3em] mt-1.5 ml-12">Berani Mudik SULTENG 2026</p>
                     </div>
-                    <button onClick={onClose} className="p-3 hover:bg-slate-100 rounded-2xl transition-all text-slate-400 hover:text-slate-600 active:scale-90">
-                        <X size={24} />
+                    <button onClick={onClose} className="p-2 hover:bg-white border border-transparent hover:border-slate-200 rounded-xl transition-all text-slate-400 hover:text-red-500 active:scale-95 shadow-sm relative z-10">
+                        <X size={20} />
                     </button>
+                    {/* Decorative blurred blob */}
+                    <div className="absolute top-0 right-0 w-32 h-32 bg-blue-400/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2" />
                 </div>
 
                 {isFetching ? (
@@ -145,342 +154,390 @@ export default function RegistrantFormModal({ registrant, onClose, onSuccess }: 
                         <p className="text-xs font-black text-slate-400 uppercase tracking-widest">Sinkronisasi Data...</p>
                     </div>
                 ) : (
-                    <form onSubmit={handleSubmit} id="edit-registrant-form" className="flex-1 overflow-y-auto no-scrollbar p-10 space-y-10">
-                        {error && (
-                            <motion.div
-                                initial={{ opacity: 0, y: -10 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                className="p-4 bg-red-50 border border-red-100 text-red-600 rounded-2xl text-[11px] font-black uppercase tracking-wider flex items-center gap-3"
-                            >
-                                <AlertCircle size={18} />
-                                {error}
-                            </motion.div>
-                        )}
+                    <form onSubmit={handleSubmit} id="edit-registrant-form" className="flex flex-col flex-1 min-h-0">
+                        <div className="flex-1 overflow-y-auto no-scrollbar p-10 space-y-10">
+                            {error && (
+                                <motion.div
+                                    initial={{ opacity: 0, y: -10 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    className="p-4 bg-red-50 border border-red-100 text-red-600 rounded-2xl text-[11px] font-black uppercase tracking-wider flex items-center gap-3"
+                                >
+                                    <AlertCircle size={18} />
+                                    {error}
+                                </motion.div>
+                            )}
 
-                        {/* Main Info Section */}
-                        <div className="space-y-6">
-                            <div className="flex items-center gap-3 pb-3 border-b-2 border-slate-100">
-                                <div className="w-9 h-9 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center shadow-sm">
-                                    <Info size={18} strokeWidth={2.5} />
+                            {/* Main Info Section */}
+                            <div className="space-y-6">
+                                <div className="pb-3 border-b border-slate-100 flex items-center justify-between">
+                                    <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                                        <div className="w-8 h-8 rounded-lg bg-blue-100 flex items-center justify-center">
+                                            <Info size={16} strokeWidth={2} className="text-blue-600" />
+                                        </div>
+                                        Data Pendaftar Utama
+                                    </h4>
                                 </div>
-                                <h4 className="text-base font-black text-slate-900 uppercase tracking-wide">Data Pendaftar Utama</h4>
-                            </div>
 
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
-                                {/* Nama */}
-                                <div className="space-y-2">
-                                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Nama Lengkap (Sesuai KTP)</label>
-                                    <div className="relative group">
-                                        <User className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-300 group-focus-within:text-blue-500 transition-colors" size={18} />
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                                    {/* Nama */}
+                                    <div className="space-y-1.5">
+                                        <label className="text-xs font-bold text-slate-700 uppercase tracking-wide flex items-center gap-1.5">
+                                            <User size={12} className="text-blue-600" />
+                                            Nama Lengkap (Sesuai KTP)
+                                        </label>
                                         <input
                                             name="nama"
                                             required
                                             defaultValue={mainData.nama}
-                                            className="w-full pl-12 pr-4 py-3.5 bg-slate-50 border border-slate-200 rounded-2xl font-bold text-sm text-slate-900 focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none transition-all placeholder:text-slate-300"
+                                            className="w-full px-4 py-2.5 rounded-lg border border-slate-200 bg-white text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all outline-none shadow-sm hover:shadow-md placeholder:text-xs"
                                             placeholder="Ex: Ahmad Jabarani"
                                         />
                                     </div>
-                                </div>
 
-                                {/* NIK */}
-                                <div className="space-y-2">
-                                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">NIK (Nomor Induk Kependudukan)</label>
-                                    <div className="relative">
-                                        <CreditCard className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-300" size={18} />
+                                    {/* NIK */}
+                                    <div className="space-y-1.5">
+                                        <label className="text-xs font-bold text-slate-700 uppercase tracking-wide flex items-center gap-1.5">
+                                            <CreditCard size={12} className="text-blue-600" />
+                                            NIK (Nomor Induk Kependudukan)
+                                        </label>
                                         <input
                                             name="nik"
                                             readOnly={isEdit}
                                             required
                                             defaultValue={mainData.nik}
                                             maxLength={16}
-                                            className={`w-full pl-12 pr-4 py-3.5 ${isEdit ? 'bg-slate-100 text-slate-500 cursor-not-allowed border-slate-200' : 'bg-slate-50 border-slate-200 text-slate-900 focus:border-blue-500'} border rounded-2xl font-mono font-bold text-sm outline-none transition-all tracking-widest`}
-                                            placeholder="16 Digit Angka"
+                                            className={`w-full px-4 py-2.5 rounded-lg border text-sm font-medium focus:ring-2 focus:ring-blue-500/20 outline-none transition-all shadow-sm hover:shadow-md placeholder:text-xs ${isEdit ? 'bg-slate-100 text-slate-500 cursor-not-allowed border-slate-200' : 'border-slate-200 bg-white focus:border-blue-500'}`}
+                                            placeholder="16 Digit NIK"
                                         />
-                                        {isEdit && <div className="absolute right-4 top-1/2 -translate-y-1/2 bg-slate-200 text-slate-500 px-2 py-0.5 rounded text-[8px] font-black uppercase">Read Only</div>}
                                     </div>
-                                </div>
 
-                                {/* Tempat Lahir */}
-                                <div className="space-y-2">
-                                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Tempat Lahir</label>
-                                    <div className="relative group">
-                                        <Home className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-300 group-focus-within:text-blue-500 transition-colors" size={18} />
+                                    {/* Tempat Lahir */}
+                                    <div className="space-y-1.5">
+                                        <label className="text-xs font-bold text-slate-700 uppercase tracking-wide flex items-center gap-1.5">
+                                            <Home size={12} className="text-blue-600" />
+                                            Tempat Lahir
+                                        </label>
                                         <input
                                             name="tempat_lahir"
                                             required
                                             defaultValue={mainData.tempat_lahir}
-                                            className="w-full pl-12 pr-4 py-3.5 bg-slate-50 border border-slate-200 rounded-2xl font-bold text-sm text-slate-900 focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none transition-all"
-                                            placeholder="Ex: Kota Palu"
+                                            className="w-full px-4 py-2.5 rounded-lg border border-slate-200 bg-white text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all outline-none shadow-sm hover:shadow-md placeholder:text-xs"
+                                            placeholder="Kota/Kabupaten"
                                         />
                                     </div>
-                                </div>
 
-                                {/* Tanggal Lahir */}
-                                <div className="space-y-2">
-                                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Tanggal Lahir</label>
-                                    <div className="relative group">
-                                        <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-300 group-focus-within:text-blue-500 transition-colors" size={18} />
+                                    {/* Tanggal Lahir */}
+                                    <div className="space-y-1.5">
+                                        <label className="text-xs font-bold text-slate-700 uppercase tracking-wide flex items-center gap-1.5">
+                                            <Calendar size={12} className="text-blue-600" />
+                                            Tanggal Lahir
+                                        </label>
                                         <input
                                             type="date"
                                             name="tanggal_lahir"
                                             required
                                             defaultValue={formatDate(mainData.tanggal_lahir)}
-                                            className="w-full pl-12 pr-4 py-3.5 bg-slate-50 border border-slate-200 rounded-2xl font-bold text-sm text-slate-900 focus:bg-white focus:border-blue-500 outline-none transition-all"
+                                            className="w-full px-4 py-2.5 rounded-lg border border-slate-200 bg-white text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all outline-none shadow-sm hover:shadow-md"
                                         />
                                     </div>
-                                </div>
 
-                                {/* WhatsApp */}
-                                <div className="space-y-2">
-                                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Nomor WhatsApp Aktif</label>
-                                    <div className="relative group">
-                                        <Phone className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-300 group-focus-within:text-green-500 transition-colors" size={18} />
+                                    {/* WhatsApp */}
+                                    <div className="space-y-1.5">
+                                        <label className="text-xs font-bold text-slate-700 uppercase tracking-wide flex items-center gap-1.5">
+                                            <Phone size={12} className="text-blue-600" />
+                                            Nomor WhatsApp Aktif
+                                        </label>
                                         <input
                                             type="tel"
                                             name="phone"
                                             required
                                             defaultValue={mainData.phone}
-                                            className="w-full pl-12 pr-4 py-3.5 bg-slate-50 border border-slate-200 rounded-2xl font-bold text-sm text-slate-900 focus:bg-white focus:border-blue-500 outline-none transition-all"
-                                            placeholder="08xxxxxxxxxx"
+                                            className="w-full px-4 py-2.5 rounded-lg border border-slate-200 bg-white text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all outline-none shadow-sm hover:shadow-md placeholder:text-xs"
+                                            placeholder="08..."
+                                            maxLength={13}
                                         />
                                     </div>
-                                </div>
 
-                                {/* Jenis Kelamin */}
-                                <div className="space-y-2">
-                                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Jenis Kelamin</label>
-                                    <div className="relative group">
-                                        <Activity className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-300 group-focus-within:text-blue-500 transition-colors" size={18} />
+                                    {/* Jenis Kelamin */}
+                                    <div className="space-y-1.5">
+                                        <label className="text-xs font-bold text-slate-700 uppercase tracking-wide flex items-center gap-1.5">
+                                            <Activity size={12} className="text-blue-600" />
+                                            Jenis Kelamin
+                                        </label>
                                         <select
                                             name="jenisKelamin"
                                             required
                                             defaultValue={mainData.jenisKelamin}
-                                            className="w-full pl-12 pr-10 py-3.5 bg-slate-50 border border-slate-200 rounded-2xl font-bold text-sm text-slate-900 focus:bg-white focus:border-blue-500 outline-none transition-all cursor-pointer appearance-none"
+                                            className="w-full px-4 py-2.5 rounded-lg border border-slate-200 bg-white text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all outline-none shadow-sm hover:shadow-md cursor-pointer"
                                         >
                                             <option value="" disabled>Pilih Jenis Kelamin</option>
                                             <option value="Laki-laki">Laki-laki</option>
                                             <option value="Perempuan">Perempuan</option>
                                         </select>
                                     </div>
-                                </div>
 
-                                {/* Asal */}
-                                <div className="space-y-2">
-                                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Asal Mudik</label>
-                                    <div className="relative group">
-                                        <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-300 group-focus-within:text-blue-500 transition-colors" size={18} />
+                                    {/* Asal */}
+                                    <div className="space-y-1.5">
+                                        <label className="text-xs font-bold text-slate-700 uppercase tracking-wide flex items-center gap-1.5">
+                                            <MapPin size={12} className="text-blue-600" />
+                                            Asal Mudik
+                                        </label>
                                         <select
                                             name="asal"
                                             required
                                             defaultValue={mainData.asal}
-                                            className="w-full pl-12 pr-10 py-3.5 bg-slate-50 border border-slate-200 rounded-2xl font-bold text-sm text-slate-900 focus:bg-white focus:border-blue-500 outline-none transition-all appearance-none cursor-pointer"
+                                            className="w-full px-4 py-2.5 rounded-lg border border-slate-200 bg-white text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all outline-none shadow-sm hover:shadow-md cursor-pointer"
                                         >
                                             <option value="" disabled>Pilih Asal Mudik</option>
-                                            {/* Common Origins */}
-                                            <option value="Kota Palu">Kota Palu</option>
-                                            <option value="Kabupaten Donggala">Kabupaten Donggala</option>
-                                            <option value="Surabaya">Surabaya</option>
-                                            <option value="Balikpapan">Balikpapan</option>
-                                            <option value="Makassar">Makassar</option>
-                                            <option value="Bitung">Bitung</option>
-                                            <option value="Bau-Bau">Bau-Bau</option>
-                                            <option disabled>--- Tujuan Lainnya ---</option>
-                                            {DESTINATIONS.map(d => <option key={d} value={d}>{d}</option>)}
+                                            {locations.filter(l => l.region === 'ORIGIN').map(loc => (
+                                                <option key={loc.id} value={loc.name}>{loc.name}</option>
+                                            ))}
                                         </select>
                                     </div>
-                                </div>
 
-                                {/* Tujuan */}
-                                <div className="space-y-2">
-                                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Tujuan Mudik</label>
-                                    <div className="relative group">
-                                        <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-300 group-focus-within:text-red-500 transition-colors" size={18} />
+                                    {/* Tujuan */}
+                                    <div className="space-y-1.5">
+                                        <label className="text-xs font-bold text-slate-700 uppercase tracking-wide flex items-center gap-1.5">
+                                            <MapPin size={12} className="text-red-400" />
+                                            Tujuan Mudik
+                                        </label>
                                         <select
                                             name="tujuan"
                                             required
                                             defaultValue={mainData.tujuan}
-                                            className="w-full pl-12 pr-10 py-3.5 bg-slate-50 border border-slate-200 rounded-2xl font-bold text-sm text-slate-900 focus:bg-white focus:border-blue-500 outline-none transition-all appearance-none cursor-pointer"
+                                            className="w-full px-4 py-2.5 rounded-lg border border-slate-200 bg-white text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all outline-none shadow-sm hover:shadow-md cursor-pointer"
                                         >
                                             <option value="" disabled>Pilih Tujuan Mudik</option>
-                                            {DESTINATIONS.map(d => <option key={d} value={d}>{d}</option>)}
+                                            {locations.filter(l => l.region !== 'ORIGIN').map(loc => (
+                                                <option key={loc.id} value={loc.name}>{loc.name}</option>
+                                            ))}
                                         </select>
                                     </div>
+
+                                    {/* Status - Only if Edit */}
+                                    {isEdit && (
+                                        <div className="space-y-2">
+                                            <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Status Pendaftaran</label>
+                                            <select
+                                                name="status"
+                                                defaultValue={mainData.status}
+                                                className={`w-full px-4 py-3.5 border rounded-2xl font-bold text-sm focus:outline-none transition-all cursor-pointer appearance-none ${mainData.status === 'Approved' ? 'bg-green-50 border-green-200 text-green-700' :
+                                                    mainData.status === 'Rejected' ? 'bg-red-50 border-red-200 text-red-700' :
+                                                        'bg-amber-50 border-amber-200 text-amber-700'
+                                                    }`}
+                                            >
+                                                <option value="Pending">🟡 Pending / Menunggu</option>
+                                                <option value="Approved">🟢 Approved / Disetujui</option>
+                                                <option value="Rejected">🔴 Rejected / Ditolak</option>
+                                            </select>
+                                        </div>
+                                    )}
                                 </div>
 
-                                {/* Status - Only if Edit */}
-                                {isEdit && (
-                                    <div className="space-y-2">
-                                        <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Status Pendaftaran</label>
-                                        <select
-                                            name="status"
-                                            defaultValue={mainData.status}
-                                            className={`w-full px-4 py-3.5 border rounded-2xl font-bold text-sm focus:outline-none transition-all cursor-pointer appearance-none ${mainData.status === 'Approved' ? 'bg-green-50 border-green-200 text-green-700' :
-                                                mainData.status === 'Rejected' ? 'bg-red-50 border-red-200 text-red-700' :
-                                                    'bg-amber-50 border-amber-200 text-amber-700'
-                                                }`}
-                                        >
-                                            <option value="Pending">🟡 Pending / Menunggu</option>
-                                            <option value="Approved">🟢 Approved / Disetujui</option>
-                                            <option value="Rejected">🔴 Rejected / Ditolak</option>
-                                            <option value="Cancelled">⚪ Cancelled / Dibatalkan</option>
-                                        </select>
-                                    </div>
-                                )}
-                            </div>
-
-                            {/* Address */}
-                            <div className="space-y-2">
-                                <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Alamat Domisili Saat Ini</label>
-                                <div className="relative group">
-                                    <Home className="absolute left-4 top-4 text-slate-300 group-focus-within:text-blue-500 transition-colors" size={18} />
+                                {/* Alamat */}
+                                <div className="space-y-1.5 pt-2">
+                                    <label className="text-xs font-bold text-slate-700 uppercase tracking-wide flex items-center gap-1.5">
+                                        <Home size={12} className="text-blue-600" />
+                                        Alamat Domisili Saat Ini
+                                    </label>
                                     <textarea
                                         name="alamat_saat_ini"
                                         required
                                         defaultValue={mainData.alamat_saat_ini}
                                         rows={3}
-                                        className="w-full pl-12 pr-4 py-3.5 bg-slate-50 border border-slate-200 rounded-2xl font-bold text-sm text-slate-900 focus:bg-white focus:border-blue-500 outline-none transition-all resize-none"
-                                        placeholder="Tuliskan alamat lengkap tempat tinggal sekarang..."
+                                        className="w-full px-4 py-3 bg-white border border-slate-200 rounded-lg text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all placeholder:text-xs resize-none shadow-sm h-[80px]"
+                                        placeholder="Tuliskan alamat lengkap..."
                                     />
                                 </div>
-                            </div>
-                        </div>
 
-                        {/* Family Section */}
-                        <div className="space-y-6">
-                            <div className="flex items-center justify-between pb-3 border-b-2 border-slate-100">
-                                <div className="flex items-center gap-3">
-                                    <div className="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center shadow-sm">
-                                        <Users size={18} strokeWidth={2.5} />
+                                {/* Dokumen Utama */}
+                                <div className="md:col-span-2 space-y-1.5 pt-2">
+                                    <label className="text-xs font-bold text-slate-700 uppercase tracking-wide flex items-center gap-1.5">
+                                        <Upload size={12} className="text-blue-600" />
+                                        Upload KTP Baru {mainData.ktpUrl && <span className="text-slate-400 lowercase">(opsional - ganti lama)</span>}
+                                    </label>
+                                    <label className="flex items-center justify-between h-[42px] px-4 rounded-lg border border-dashed border-slate-300 bg-slate-50/50 hover:bg-white cursor-pointer transition-all">
+                                        <div className="flex items-center gap-3 truncate">
+                                            <Upload size={14} className="shrink-0 text-slate-400" />
+                                            <span className="text-xs font-medium truncate text-slate-500">Pilih foto KTP baru</span>
+                                        </div>
+                                        <input type="file" name="ktpFile" accept="image/jpeg,image/png,application/pdf" className="hidden" />
+                                    </label>
+                                </div>
+
+                                <div className="md:col-span-2 space-y-1.5">
+                                    <label className="text-xs font-bold text-slate-700 uppercase tracking-wide flex items-center gap-1.5">
+                                        <Upload size={12} className="text-slate-500" />
+                                        Upload KK Baru {mainData.kkUrl && <span className="text-slate-400 lowercase">(opsional - ganti lama)</span>}
+                                    </label>
+                                    <label className="flex items-center justify-between h-[42px] px-4 rounded-lg border border-dashed border-slate-300 bg-slate-50/50 hover:bg-white cursor-pointer transition-all">
+                                        <div className="flex items-center gap-3 truncate">
+                                            <Upload size={14} className="shrink-0 text-slate-400" />
+                                            <span className="text-xs font-medium truncate text-slate-500">Pilih foto KK baru</span>
+                                        </div>
+                                        <input type="file" name="kkFile" accept="image/jpeg,image/png,application/pdf" className="hidden" />
+                                    </label>
+                                </div>
+                            </div>
+
+                            {/* Family Section */}
+                            <div className="space-y-4 pt-4 border-t border-slate-100">
+                                <div className="flex justify-between items-center mb-3">
+                                    <div>
+                                        <h4 className="text-xs font-bold text-slate-900 flex items-center gap-2">
+                                            <Users size={13} className="text-blue-600" />
+                                            Anggota Keluarga ({passengers.length}/4)
+                                        </h4>
+                                        <p className="text-[10px] text-slate-500">Keluarga inti yang ikut mudik</p>
                                     </div>
-                                    <h4 className="text-base font-black text-slate-900 uppercase tracking-wide">Data Anggota Keluarga</h4>
+                                    {passengers.length < 4 && (
+                                        <button
+                                            type="button"
+                                            onClick={addPassenger}
+                                            className="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white border border-blue-100 rounded-lg text-[9px] font-bold uppercase tracking-wider transition-all flex items-center gap-1.5 shadow-sm"
+                                        >
+                                            <Plus size={11} />
+                                            Tambah
+                                        </button>
+                                    )}
                                 </div>
-                                <button
-                                    type="button"
-                                    onClick={addPassenger}
-                                    className="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-indigo-700 transition-all shadow-lg shadow-indigo-200 active:scale-95"
-                                >
-                                    <Plus size={14} strokeWidth={3} />
-                                    Tambah Anggota
-                                </button>
-                            </div>
 
-                            {passengers.length === 0 ? (
-                                <div className="py-12 flex flex-col items-center justify-center bg-slate-50 rounded-[32px] border border-dashed border-slate-200">
-                                    <Users size={40} className="text-slate-200 mb-3" />
-                                    <p className="text-slate-400 text-xs font-bold uppercase tracking-widest">Belum ada anggota keluarga</p>
-                                </div>
-                            ) : (
-                                <div className="grid grid-cols-1 gap-4">
-                                    <AnimatePresence>
-                                        {passengers.map((p, index) => (
-                                            <motion.div
-                                                key={p.id || `new-${index}`}
-                                                initial={{ opacity: 0, x: -10 }}
-                                                animate={{ opacity: 1, x: 0 }}
-                                                exit={{ opacity: 0, scale: 0.95 }}
-                                                className="p-6 bg-white border border-slate-200 rounded-[32px] relative group hover:border-indigo-300 hover:shadow-xl hover:shadow-indigo-500/5 transition-all"
-                                            >
-                                                <div className="flex items-center justify-between mb-5">
-                                                    <div className="flex items-center gap-2">
-                                                        <span className="w-6 h-6 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center text-[10px] font-black">{index + 1}</span>
-                                                        <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Informasi Anggota</span>
-                                                    </div>
+                                {passengers.length === 0 ? (
+                                    <div className="py-8 flex flex-col items-center justify-center bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                                        <Users size={24} className="text-slate-300 mb-2" />
+                                        <p className="text-slate-400 text-[10px] font-bold uppercase tracking-widest">Belum ada anggota keluarga</p>
+                                    </div>
+                                ) : (
+                                    <div className="space-y-3">
+                                        <AnimatePresence>
+                                            {passengers.map((p, index) => (
+                                                <motion.div
+                                                    key={p.id || `new-${index}`}
+                                                    initial={{ opacity: 0, y: -10 }}
+                                                    animate={{ opacity: 1, y: 0 }}
+                                                    exit={{ opacity: 0, scale: 0.95 }}
+                                                    className="p-5 bg-white border border-slate-200 rounded-xl relative group hover:shadow-md transition-all"
+                                                >
                                                     <button
                                                         type="button"
                                                         onClick={() => removePassenger(index)}
-                                                        className="p-2 text-slate-300 hover:text-red-500 hover:bg-red-50 rounded-xl transition-all"
+                                                        className="absolute top-3 right-3 p-2 text-slate-300 hover:text-red-500 hover:bg-red-50 rounded-lg transition-all opacity-0 group-hover:opacity-100"
                                                     >
-                                                        <Trash2 size={16} />
+                                                        <X size={16} strokeWidth={2.5} />
                                                     </button>
-                                                </div>
 
-                                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                                                    <div className="space-y-1.5">
-                                                        <label className="text-[9px] font-black text-slate-400 uppercase tracking-tight ml-1">Nama Lengkap</label>
-                                                        <input
-                                                            value={p.nama}
-                                                            onChange={(e) => updatePassenger(index, 'nama', e.target.value)}
-                                                            className="w-full px-4 py-2.5 rounded-xl border border-slate-100 bg-slate-50 text-xs font-bold text-slate-900 focus:bg-white focus:border-indigo-400 outline-none transition-all shadow-sm"
-                                                            placeholder="Nama Anggota"
-                                                            required
-                                                        />
+                                                    <div className="flex items-center gap-2 mb-4 pb-3 border-b border-slate-100">
+                                                        <div className="w-7 h-7 rounded-lg bg-blue-100 flex items-center justify-center">
+                                                            <User size={14} className="text-blue-600" />
+                                                        </div>
+                                                        <h4 className="text-xs font-black text-slate-700 uppercase tracking-wide">Anggota Keluarga #{index + 1}</h4>
                                                     </div>
-                                                    <div className="space-y-1.5">
-                                                        <label className="text-[9px] font-black text-slate-400 uppercase tracking-tight ml-1">NIK (Readonly if Exist)</label>
-                                                        <input
-                                                            value={p.nik}
-                                                            readOnly={!!p.id}
-                                                            onChange={(e) => updatePassenger(index, 'nik', e.target.value)}
-                                                            className={`w-full px-4 py-2.5 rounded-xl border border-slate-100 bg-slate-50 text-xs font-mono font-bold ${p.id ? 'text-slate-400' : 'text-slate-900'} focus:bg-white focus:border-indigo-400 outline-none transition-all shadow-sm`}
-                                                            placeholder="16 Digit NIK"
-                                                            required
-                                                            maxLength={16}
-                                                        />
+
+                                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                                        <div className="space-y-1.5">
+                                                            <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Nama Lengkap</label>
+                                                            <input
+                                                                value={p.nama}
+                                                                onChange={(e) => updatePassenger(index, 'nama', e.target.value)}
+                                                                className="w-full px-3 py-2.5 rounded-lg border border-slate-200 bg-slate-50 text-sm font-medium outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all placeholder:text-xs"
+                                                                placeholder="Nama Anggota"
+                                                                required
+                                                            />
+                                                        </div>
+                                                        <div className="space-y-1.5">
+                                                            <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">NIK (16 Digit)</label>
+                                                            <input
+                                                                value={p.nik}
+                                                                readOnly={!!p.id}
+                                                                onChange={(e) => updatePassenger(index, 'nik', e.target.value)}
+                                                                className={`w-full px-3 py-2.5 rounded-lg border text-sm font-medium outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all placeholder:text-xs ${p.id ? 'bg-slate-100 text-slate-400' : 'bg-slate-50 border-slate-200 text-slate-900'}`}
+                                                                placeholder="Nomor Induk Kependudukan"
+                                                                required
+                                                                maxLength={16}
+                                                            />
+                                                        </div>
+                                                        <div className="space-y-1.5">
+                                                            <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Jenis Kelamin</label>
+                                                            <select
+                                                                value={p.jenisKelamin}
+                                                                onChange={(e) => updatePassenger(index, 'jenisKelamin', e.target.value)}
+                                                                className="w-full px-3 py-2.5 rounded-lg border border-slate-200 bg-slate-50 text-sm font-medium outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all cursor-pointer"
+                                                                required
+                                                            >
+                                                                <option value="" disabled>Pilih</option>
+                                                                <option value="Laki-laki">Laki-laki</option>
+                                                                <option value="Perempuan">Perempuan</option>
+                                                            </select>
+                                                        </div>
+                                                        <div className="space-y-1.5">
+                                                            <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Hubungan</label>
+                                                            <select
+                                                                value={p.hubungan}
+                                                                onChange={(e) => updatePassenger(index, 'hubungan', e.target.value)}
+                                                                className="w-full px-3 py-2.5 rounded-lg border border-slate-200 bg-slate-50 text-sm font-medium outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all cursor-pointer"
+                                                            >
+                                                                <option value="Istri">Istri</option>
+                                                                <option value="Suami">Suami</option>
+                                                                <option value="Anak">Anak</option>
+                                                                <option value="Orang Tua">Orang Tua</option>
+                                                                <option value="Kerabat">Kerabat</option>
+                                                                <option value="Lainnya">Lainnya</option>
+                                                            </select>
+                                                        </div>
+                                                        <div className="space-y-1.5 md:col-span-2 mt-2 pt-2">
+                                                            <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                                                                Upload KTP Anggota {p.id && <span className="text-slate-400 lowercase">(Opsional: Ganti KTP)</span>}
+                                                            </label>
+                                                            <label className="flex items-center justify-between h-[42px] px-4 rounded-lg border border-dashed border-slate-300 bg-slate-50/50 hover:bg-white cursor-pointer transition-all">
+                                                                <div className="flex items-center gap-3 truncate">
+                                                                    <Upload size={14} className="shrink-0 text-slate-400" />
+                                                                    <span className="text-xs font-medium truncate text-slate-500">Pilih file foto</span>
+                                                                </div>
+                                                                <input
+                                                                    type="file"
+                                                                    name={`pax_${index}_ktpFile`}
+                                                                    accept="image/jpeg,image/png,application/pdf"
+                                                                    className="hidden"
+                                                                />
+                                                            </label>
+                                                        </div>
                                                     </div>
-                                                    <div className="space-y-1.5">
-                                                        <label className="text-[9px] font-black text-slate-400 uppercase tracking-tight ml-1">Jenis Kelamin</label>
-                                                        <select
-                                                            value={p.jenisKelamin}
-                                                            onChange={(e) => updatePassenger(index, 'jenisKelamin', e.target.value)}
-                                                            className="w-full px-4 py-2.5 rounded-xl border border-slate-100 bg-slate-50 text-xs font-bold text-slate-900 focus:bg-white focus:border-indigo-400 outline-none transition-all shadow-sm cursor-pointer"
-                                                            required
-                                                        >
-                                                            <option value="" disabled>Pilih</option>
-                                                            <option value="Laki-laki">Laki-laki</option>
-                                                            <option value="Perempuan">Perempuan</option>
-                                                        </select>
-                                                    </div>
-                                                    <div className="space-y-1.5">
-                                                        <label className="text-[9px] font-black text-slate-400 uppercase tracking-tight ml-1">Hubungan</label>
-                                                        <select
-                                                            value={p.hubungan}
-                                                            onChange={(e) => updatePassenger(index, 'hubungan', e.target.value)}
-                                                            className="w-full px-4 py-2.5 rounded-xl border border-slate-100 bg-slate-50 text-xs font-bold text-slate-900 focus:bg-white focus:border-indigo-400 outline-none transition-all shadow-sm cursor-pointer"
-                                                        >
-                                                            <option value="Istri">Istri</option>
-                                                            <option value="Suami">Suami</option>
-                                                            <option value="Anak">Anak</option>
-                                                            <option value="Orang Tua">Orang Tua</option>
-                                                            <option value="Kerabat">Kerabat</option>
-                                                            <option value="Lainnya">Lainnya</option>
-                                                        </select>
-                                                    </div>
-                                                </div>
-                                            </motion.div>
-                                        ))}
-                                    </AnimatePresence>
-                                </div>
-                            )}
+                                                </motion.div>
+                                            ))}
+                                        </AnimatePresence>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+
+
+                        {/* Footer Actions */}
+                        <div className="px-6 py-4 border-t border-slate-100 bg-slate-50 flex gap-3 mt-auto">
+                            <button
+                                type="button"
+                                onClick={onClose}
+                                className="flex-1 px-4 py-2.5 rounded-lg border border-slate-200 text-slate-600 font-bold text-[10px] uppercase tracking-widest hover:bg-slate-100 transition-all flex justify-center items-center"
+                            >
+                                Batal
+                            </button>
+                            <button
+                                type="submit"
+                                disabled={isLoading || isFetching}
+                                className="flex-[2] py-2.5 bg-slate-900 text-white rounded-lg font-bold text-[10px] uppercase tracking-widest hover:bg-black transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
+                            >
+                                {isLoading ? (
+                                    <Loader2 className="animate-spin" size={14} />
+                                ) : (
+                                    <>
+                                        <Save size={14} />
+                                        {isEdit ? 'Simpan' : 'Daftar'}
+                                    </>
+                                )}
+                            </button>
                         </div>
                     </form>
                 )}
-
-                {/* Footer Actions */}
-                <div className="px-10 py-8 border-t border-slate-100 bg-slate-50/50 flex flex-col sm:flex-row gap-4 items-center">
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        className="w-full sm:w-auto px-8 py-4 rounded-2xl font-black text-slate-400 text-[10px] uppercase tracking-[0.2em] hover:bg-slate-200 transition-all order-2 sm:order-1 active:scale-95"
-                    >
-                        Batalkan Perubahan
-                    </button>
-                    <button
-                        type="submit"
-                        form="edit-registrant-form"
-                        disabled={isLoading || isFetching}
-                        className="w-full sm:flex-1 py-4.5 bg-slate-900 text-white rounded-2xl font-black text-[10px] uppercase tracking-[0.2em] hover:bg-black transition-all shadow-2xl shadow-slate-900/20 flex items-center justify-center gap-3 disabled:opacity-50 order-1 sm:order-2 active:scale-95"
-                    >
-                        {isLoading ? (
-                            <Loader2 className="animate-spin" size={20} />
-                        ) : (
-                            <>
-                                <Save size={20} />
-                                {isEdit ? 'Simpan & Perbarui Data' : 'Daftarkan Sekarang'}
-                            </>
-                        )}
-                    </button>
-                </div>
             </motion.div>
-        </div>
+        </div >
     );
 }

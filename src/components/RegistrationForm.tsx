@@ -37,6 +37,7 @@ type Passenger = {
     nama: string;
     hubungan: string;
     jenisKelamin: string;
+    ktpFile?: File | null;
     nikValidating?: boolean;
     nikError?: string;
     nikAvailable?: boolean | null;
@@ -59,6 +60,7 @@ export default function RegistrationForm() {
     const [locations, setLocations] = useState<any[]>([]);
     const [eventRoutes, setEventRoutes] = useState<any[]>([]);
     const [originId, setOriginId] = useState<number | null>(null);
+    const [originName, setOriginName] = useState<string>('');
     const [destinationId, setDestinationId] = useState<number | null>(null);
     const [tripLines, setTripLines] = useState<any[]>([]);
     const [routeOptions, setRouteOptions] = useState<any[]>([]);
@@ -69,6 +71,8 @@ export default function RegistrationForm() {
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [ktpFile, setKtpFile] = useState<File | null>(null);
     const [ktpPreview, setKtpPreview] = useState<string | null>(null);
+    const [kkFile, setKkFile] = useState<File | null>(null);
+    const [kkPreview, setKkPreview] = useState<string | null>(null);
 
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [isSuccess, setIsSuccess] = useState(false);
@@ -172,12 +176,33 @@ export default function RegistrationForm() {
 
     const addPassenger = () => {
         if (passengers.length >= 4) return;
-        setPassengers([...passengers, { nik: '', nama: '', hubungan: 'Anak', jenisKelamin: '', nikAvailable: null }]);
+        setPassengers([...passengers, { nik: '', nama: '', hubungan: 'Anak', jenisKelamin: '', ktpFile: null, nikAvailable: null }]);
     };
 
     const removePassenger = (index: number) => setPassengers(passengers.filter((_, i) => i !== index));
 
-    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const handlePassengerFileChange = (index: number, e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'application/pdf'];
+        const maxSize = 5 * 1024 * 1024; // 5MB
+
+        if (!allowedTypes.includes(file.type)) {
+            setErrors(prev => ({ ...prev, [`pax_${index}_ktpFile`]: 'Format file harus JPG, PNG, atau PDF' }));
+            return;
+        }
+
+        if (file.size > maxSize) {
+            setErrors(prev => ({ ...prev, [`pax_${index}_ktpFile`]: 'Ukuran file maksimal 5MB' }));
+            return;
+        }
+
+        updatePassenger(index, { ktpFile: file });
+        setErrors(prev => { const n = { ...prev }; delete n[`pax_${index}_ktpFile`]; return n; });
+    };
+
+    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>, type: 'ktp' | 'kk') => {
         const file = e.target.files?.[0];
         if (!file) return;
 
@@ -185,25 +210,37 @@ export default function RegistrationForm() {
         const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'application/pdf'];
         const maxSize = 5 * 1024 * 1024; // 5MB
 
+        const errorKey = type === 'ktp' ? 'ktpFile' : 'kkFile';
+
         if (!allowedTypes.includes(file.type)) {
-            setErrors(prev => ({ ...prev, ktpFile: 'Format file harus JPG, PNG, atau PDF' }));
+            setErrors(prev => ({ ...prev, [errorKey]: 'Format file harus JPG, PNG, atau PDF' }));
             return;
         }
 
         if (file.size > maxSize) {
-            setErrors(prev => ({ ...prev, ktpFile: 'Ukuran file maksimal 5MB' }));
+            setErrors(prev => ({ ...prev, [errorKey]: 'Ukuran file maksimal 5MB' }));
             return;
         }
 
         // File is valid
-        setKtpFile(file);
-        setErrors(prev => { const n = { ...prev }; delete n.ktpFile; return n; });
+        if (type === 'ktp') {
+            setKtpFile(file);
+        } else {
+            setKkFile(file);
+        }
+        setErrors(prev => { const n = { ...prev }; delete n[errorKey]; return n; });
 
         if (file.type.startsWith('image/')) {
             const reader = new FileReader();
-            reader.onloadend = () => setKtpPreview(reader.result as string);
+            reader.onloadend = () => {
+                if (type === 'ktp') setKtpPreview(reader.result as string);
+                else setKkPreview(reader.result as string);
+            };
             reader.readAsDataURL(file);
-        } else setKtpPreview('pdf');
+        } else {
+            if (type === 'ktp') setKtpPreview('pdf');
+            else setKkPreview('pdf');
+        }
     };
 
     // Phone number validation
@@ -232,12 +269,15 @@ export default function RegistrationForm() {
             if (!formData.jenisKelamin) n.jenisKelamin = "Pilih jenis kelamin";
             if (formData.phone.length < 10) n.phone = "Nomor tidak valid";
             if (formData.alamat_saat_ini.length < 10) n.alamat_saat_ini = "Alamat terlalu singkat";
-            if (!ktpFile) n.ktpFile = passengers.length > 0 ? "Upload Foto KK diperlukan" : "Upload Foto KTP diperlukan";
+            if (!ktpFile) n.ktpFile = "Upload Foto KTP diperlukan";
+            if (passengers.length > 0 && !kkFile) n.kkFile = "Upload Foto KK diperlukan karena membawa keluarga";
+
             passengers.forEach((p, i) => {
                 if (p.nik.length !== 16) n[`pax_${i}_nik`] = "NIK 16 digit";
                 if (p.nama.length < 3) n[`pax_${i}_nama`] = "Nama terlalu pendek";
                 if (!p.jenisKelamin) n[`pax_${i}_jenisKelamin`] = "Pilih jenis kelamin";
                 if (p.nikAvailable === false) n[`pax_${i}_nik`] = p.nikError || "NIK tidak valid";
+                if (!p.ktpFile) n[`pax_${i}_ktpFile`] = "Wajib lampirkan dokumen (E-KTP/KIA)";
             });
         }
         if (step === 2) {
@@ -263,7 +303,13 @@ export default function RegistrationForm() {
         const p = new FormData();
         Object.entries(formData).forEach(([k, v]) => p.append(k, k === 'syaratOk' ? (v ? 'on' : '') : v.toString()));
         if (ktpFile) p.append('ktpFile', ktpFile);
+        if (kkFile) p.append('kkFile', kkFile);
+
+        passengers.forEach((pax, i) => {
+            if (pax.ktpFile) p.append(`pax_${i}_ktpFile`, pax.ktpFile);
+        });
         if (activeEvent) p.append('eventId', activeEvent.id.toString());
+        if (originName) p.append('asal', originName); // Send origin name for DB
         if (selectedRouteIds.length > 0) p.append('routeIds', JSON.stringify(selectedRouteIds));
         if (isWaitingListMode) p.append('isWaitingList', 'true');
         p.append('passengers', JSON.stringify(passengers.map(({ nik, nama, hubungan, jenisKelamin }) => ({
@@ -899,41 +945,64 @@ export default function RegistrationForm() {
                                         </div>
 
                                         {/* KTP Upload */}
-                                        <div className="md:col-span-2 space-y-1.5">
+                                        <div className="md:col-span-1 space-y-1.5">
                                             <label className="text-xs font-bold text-slate-700 uppercase tracking-wide flex items-center gap-1.5">
                                                 <Upload size={12} className="text-blue-600" />
-                                                {passengers.length > 0 ? "Lampiran Foto Kartu Keluarga (KK)" : "Lampiran Foto E-KTP"}
+                                                Lampiran Foto E-KTP
                                             </label>
                                             <label className={`flex items-center justify-between h-[42px] px-4 rounded-lg border border-dashed cursor-pointer transition-all ${errors.ktpFile ? 'border-red-400 bg-red-50/30' : ktpFile ? 'border-green-400 bg-green-50/30' : 'border-slate-300 bg-slate-50/50 hover:bg-white'}`}>
                                                 <div className="flex items-center gap-3 truncate">
                                                     <Upload size={14} className={`shrink-0 ${ktpFile ? 'text-green-500' : 'text-slate-400'}`} />
                                                     <span className={`text-xs font-medium truncate ${ktpFile ? 'text-green-700' : 'text-slate-500'}`}>
-                                                        {ktpFile ? ktpFile.name : (passengers.length > 0 ? 'Pilih foto KK (JPG/PNG/PDF)' : 'Pilih foto KTP (JPG/PNG/PDF)')}
+                                                        {ktpFile ? ktpFile.name : 'Pilih foto KTP'}
                                                     </span>
                                                 </div>
                                                 <div className="flex items-center gap-2 shrink-0">
                                                     {ktpFile && !errors.ktpFile && <Check size={14} className="text-green-500" />}
                                                     {ktpFile && <X size={12} className="text-red-400 cursor-pointer hover:bg-red-100 rounded-full p-0.5" onClick={(e) => { e.preventDefault(); setKtpFile(null); setKtpPreview(null); }} />}
                                                 </div>
-                                                <input type="file" className="hidden" accept="image/*,.pdf" onChange={handleFileChange} />
+                                                <input type="file" className="hidden" accept="image/*,.pdf" onChange={(e) => handleFileChange(e, 'ktp')} />
                                             </label>
-                                            <div className={`mt-2 p-2.5 rounded-lg border transition-all ${passengers.length > 0 ? 'bg-amber-50 border-amber-200 shadow-sm' : 'bg-slate-50/50 border-slate-100 opacity-80'}`}>
+                                            {errors.ktpFile && <p className="text-red-500 text-[10px] font-medium flex items-center gap-1 mt-0.5"><AlertCircle size={10} /> {errors.ktpFile}</p>}
+                                        </div>
+
+                                        {/* KK Upload */}
+                                        <div className="md:col-span-1 space-y-1.5">
+                                            <label className="text-xs font-bold text-slate-700 uppercase tracking-wide flex items-center gap-1.5">
+                                                <Upload size={12} className="text-slate-500" />
+                                                Lampiran KK {passengers.length > 0 ? <span className="text-red-500">*</span> : <span className="font-normal text-slate-400 lowercase">(opsional)</span>}
+                                            </label>
+                                            <label className={`flex items-center justify-between h-[42px] px-4 rounded-lg border border-dashed cursor-pointer transition-all ${errors.kkFile ? 'border-red-400 bg-red-50/30' : kkFile ? 'border-green-400 bg-green-50/30' : 'border-slate-300 bg-slate-50/50 hover:bg-white'}`}>
+                                                <div className="flex items-center gap-3 truncate">
+                                                    <Upload size={14} className={`shrink-0 ${kkFile ? 'text-green-500' : 'text-slate-400'}`} />
+                                                    <span className={`text-xs font-medium truncate ${kkFile ? 'text-green-700' : 'text-slate-500'}`}>
+                                                        {kkFile ? kkFile.name : 'Pilih foto KK'}
+                                                    </span>
+                                                </div>
+                                                <div className="flex items-center gap-2 shrink-0">
+                                                    {kkFile && !errors.kkFile && <Check size={14} className="text-green-500" />}
+                                                    {kkFile && <X size={12} className="text-red-400 cursor-pointer hover:bg-red-100 rounded-full p-0.5" onClick={(e) => { e.preventDefault(); setKkFile(null); setKkPreview(null); }} />}
+                                                </div>
+                                                <input type="file" className="hidden" accept="image/*,.pdf" onChange={(e) => handleFileChange(e, 'kk')} />
+                                            </label>
+                                            {errors.kkFile && <p className="text-red-500 text-[10px] font-medium flex items-center gap-1 mt-0.5"><AlertCircle size={10} /> {errors.kkFile}</p>}
+                                        </div>
+
+                                        {/* Info Note Full Width */}
+                                        <div className="md:col-span-2">
+                                            <div className="p-2.5 rounded-lg border border-slate-100 bg-slate-50/50 opacity-90 transition-all">
                                                 <div className="flex items-start gap-2">
-                                                    <Info size={14} className={`shrink-0 mt-0.5 ${passengers.length > 0 ? 'text-amber-600' : 'text-blue-500'}`} />
-                                                    <div className="space-y-1">
-                                                        <p className={`text-[10px] font-bold leading-tight ${passengers.length > 0 ? 'text-amber-800' : 'text-slate-600'}`}>
-                                                            {passengers.length > 0
-                                                                ? "PERHATIAN: Karena Anda membawa anggota keluarga, Anda WAJIB mengunggah foto Kartu Keluarga (KK) asli sebagai syarat verifikasi."
-                                                                : "Unggah foto KTP asli yang jelas dan terbaca untuk proses verifikasi."}
+                                                    <Info size={14} className="shrink-0 mt-0.5 text-blue-500" />
+                                                    <div className="space-y-0.5">
+                                                        <p className="text-[10px] font-bold text-slate-600 leading-tight">
+                                                            Unggah foto asli yang jelas dan terbaca. Format JPG, PNG, PDF (Maks. 5MB)
                                                         </p>
                                                         <p className="text-[9px] text-slate-500">
-                                                            Ukuran maksimal 5 MB. Format: JPEG, JPG, PNG, PDF.
+                                                            Jika Anda menambahkan anggota keluarga, maka <span className="font-bold underline">wajib melampirkan foto KK</span>.
                                                         </p>
                                                     </div>
                                                 </div>
                                             </div>
-                                            {errors.ktpFile && <p className="text-red-500 text-[10px] font-medium flex items-center gap-1 mt-0.5"><AlertCircle size={10} /> {errors.ktpFile}</p>}
-                                            {ktpFile && !errors.ktpFile && <p className="text-[10px] text-green-600 font-medium flex items-center gap-1 mt-0.5"><Check size={10} /> File valid ({(ktpFile.size / 1024).toFixed(0)} KB)</p>}
                                         </div>
                                     </div>
 
@@ -1066,6 +1135,28 @@ export default function RegistrationForm() {
                                                                 </div>
                                                                 {errors[`pax_${i}_jenisKelamin`] && <p className="text-red-500 text-[9px] font-medium flex items-center gap-1 mt-1"><AlertCircle size={8} /> {errors[`pax_${i}_jenisKelamin`]}</p>}
                                                             </div>
+
+                                                            {/* KTP Upload */}
+                                                            <div className="md:col-span-2 space-y-1.5 mt-1 border-t border-slate-100 pt-3">
+                                                                <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
+                                                                    <Upload size={10} className="text-blue-600" />
+                                                                    Lampiran Foto E-KTP / KIA
+                                                                </label>
+                                                                <label className={`flex items-center justify-between h-[38px] px-3 rounded-lg border border-dashed cursor-pointer transition-all ${errors[`pax_${i}_ktpFile`] ? 'border-red-400 bg-red-50/30' : p.ktpFile ? 'border-green-400 bg-green-50/30' : 'border-slate-300 bg-slate-50 hover:bg-white'}`}>
+                                                                    <div className="flex items-center gap-2 truncate">
+                                                                        <Upload size={12} className={`shrink-0 ${p.ktpFile ? 'text-green-500' : 'text-slate-400'}`} />
+                                                                        <span className={`text-[10px] font-medium truncate ${p.ktpFile ? 'text-green-700' : 'text-slate-500'}`}>
+                                                                            {p.ktpFile ? p.ktpFile.name : 'Upload Foto (JPG/PNG/PDF)'}
+                                                                        </span>
+                                                                    </div>
+                                                                    <div className="flex items-center gap-2 shrink-0">
+                                                                        {p.ktpFile && !errors[`pax_${i}_ktpFile`] && <Check size={12} className="text-green-500" />}
+                                                                        {p.ktpFile && <X size={10} className="text-red-400 cursor-pointer hover:bg-red-100 rounded-full p-0.5" onClick={(e) => { e.preventDefault(); updatePassenger(i, { ktpFile: null }); }} />}
+                                                                    </div>
+                                                                    <input type="file" className="hidden" accept="image/*,.pdf" onChange={(e) => handlePassengerFileChange(i, e)} />
+                                                                </label>
+                                                                {errors[`pax_${i}_ktpFile`] && <p className="text-red-500 text-[9px] font-medium flex items-center gap-1 mt-0.5"><AlertCircle size={8} /> {errors[`pax_${i}_ktpFile`]}</p>}
+                                                            </div>
                                                         </div>
                                                     </div>
                                                 ))}
@@ -1102,40 +1193,44 @@ export default function RegistrationForm() {
                                             <div>
                                                 <label className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5 block">Kota Asal</label>
                                                 <div className="relative">
+                                                    <MapPin size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-blue-400 pointer-events-none z-10" />
                                                     <select
-                                                        className="w-full border rounded-xl p-3 bg-slate-50 font-bold text-slate-700 text-sm outline-none focus:ring-2 focus:ring-blue-500/20"
+                                                        className="w-full border border-slate-200 rounded-xl pl-9 pr-10 py-3 bg-white font-semibold text-slate-700 text-sm appearance-none outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 hover:border-blue-300 transition-all cursor-pointer"
                                                         value={originId || ''}
                                                         onChange={(e) => {
-                                                            setOriginId(Number(e.target.value));
-                                                            setRouteOptions([]); // Clear when origin changes
+                                                            const id = Number(e.target.value);
+                                                            const loc = locations.find(l => l.id === id);
+                                                            setOriginId(id);
+                                                            setOriginName(loc?.name || '');
+                                                            setRouteOptions([]);
                                                             setSelectedRouteIds([]);
                                                         }}
                                                     >
-                                                        <option value="">Pilih Asal</option>
+                                                        <option value="">Pilih Kota Asal</option>
                                                         {(() => {
                                                             const originIds = [...new Set(eventRoutes.map((r: any) => r.originId))];
-                                                            // Filter ONLY valid origins that are also in the active routes
                                                             return locations
                                                                 .filter(l => l.region === 'ORIGIN' && originIds.includes(l.id))
                                                                 .map(l => <option key={l.id} value={l.id}>{l.name}</option>);
                                                         })()}
                                                     </select>
-                                                    <MapPin size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                                                    <ChevronDown size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                                                 </div>
                                             </div>
                                             <div>
                                                 <label className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5 block">Kota Tujuan</label>
                                                 <div className="relative">
+                                                    <MapPin size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-red-400 pointer-events-none z-10" />
                                                     <select
-                                                        className="w-full border rounded-xl p-3 bg-slate-50 font-bold text-slate-700 text-sm outline-none focus:ring-2 focus:ring-blue-500/20"
+                                                        className="w-full border border-slate-200 rounded-xl pl-9 pr-10 py-3 bg-white font-semibold text-slate-700 text-sm appearance-none outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 hover:border-blue-300 transition-all cursor-pointer"
                                                         value={destinationId || ''}
                                                         onChange={(e) => {
                                                             setDestinationId(Number(e.target.value));
-                                                            setRouteOptions([]); // Clear when target changes
+                                                            setRouteOptions([]);
                                                             setSelectedRouteIds([]);
                                                         }}
                                                     >
-                                                        <option value="">Pilih Tujuan</option>
+                                                        <option value="">Pilih Kota Tujuan</option>
                                                         {(() => {
                                                             const directDestIds = eventRoutes
                                                                 .filter((r: any) => !originId || r.originId === originId)
@@ -1156,13 +1251,12 @@ export default function RegistrationForm() {
                                                             }
 
                                                             const finalDestIds = [...new Set([...directDestIds, ...corridorDestIds])];
-                                                            // Filter ONLY valid destinations (not origins) that are reachable
                                                             return locations
                                                                 .filter(l => l.region !== 'ORIGIN' && finalDestIds.includes(l.id))
                                                                 .map(l => <option key={l.id} value={l.id}>{l.name}</option>);
                                                         })()}
                                                     </select>
-                                                    <MapPin size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                                                    <ChevronDown size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                                                 </div>
                                             </div>
                                         </div>

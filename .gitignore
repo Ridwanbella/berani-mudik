@@ -39,3 +39,13 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# VPS / deployment temp files
+vps_*.txt
+vps_*.sh
+apply_fixes.sh
+fix_eco.sh
+fix_pm2.sh
+clean-db.js
+restart_pm2.sh
+*.sh
